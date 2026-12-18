@@ -32,7 +32,7 @@ pub fn card(ctx: &egui::Context) -> Panel {
                 Color::from_rgb(183, 201, 221)
             },
         ))
-        .corner_radius(12)
+        .corner_radius(5)
         .inner_margin(18)
 }
 pub fn section(ui: &mut egui::Ui, name: &str) {
@@ -87,11 +87,19 @@ impl App {
                     | data::Pixels::Linear(_)
             );
         let expanded = self.tools.display_expanded.unwrap_or(rich);
+        let limit = (size.y - bottom - if transport { 144. } else { 94. }).max(72.);
+        let height = if expanded {
+            self.pref.display_height.unwrap_or(limit).clamp(72., limit)
+        } else {
+            limit
+        };
+        let mut save = false;
+        let mut content_top = 0.;
         let response = egui::Area::new("display".into())
             .order(egui::Order::Foreground)
             .anchor(Align2::RIGHT_TOP, vec2(-8., 8.))
             .show(ctx, |ui| {
-                card(ctx).inner_margin(12).show(ui, |ui| {
+                let panel = card(ctx).inner_margin(12).show(ui, |ui| {
                     ui.set_width(268.);
                     ui.horizontal(|ui| {
                         ui.strong("Display");
@@ -121,10 +129,22 @@ impl App {
                             .color(muted(ui)),
                     );
                     ui.spacing_mut().scroll = egui::style::ScrollStyle::solid();
-                    egui::ScrollArea::vertical()
+                    ui.spacing_mut().scroll.foreground_color = true;
+                    ui.spacing_mut().scroll.bar_width = 9.;
+                    let ink = ui.visuals().text_color();
+                    ui.visuals_mut().widgets.inactive.fg_stroke = egui::Stroke::new(1.7_f32, ink);
+
+                    // A floating Area inherits the previous frame's height. Give an expanded
+                    // scroller room to grow after a compact view or a resize.
+                    if expanded {
+                        ui.set_max_height(ui.cursor().top() - ui.min_rect().top() + height);
+                    }
+                    let scroll = egui::ScrollArea::vertical()
                         .id_salt(("display-controls", expanded))
-                        .max_height((size.y - bottom - if transport { 155. } else { 95. }).max(72.))
+                        .max_height(height)
+                        .min_scrolled_height(64.)
                         .show(ui, |ui| {
+                            ui.add_space(3.);
                             if expanded {
                                 self.settings(ui, f);
                             } else {
@@ -143,9 +163,29 @@ impl App {
                                 });
                                 ui.add(Slider::new(&mut self.view.gamma, 0.1..=4.).text("Gamma"));
                             }
+                            ui.add_space(12.);
                         });
+                    content_top = scroll.inner_rect.top();
                 });
+                if expanded {
+                    let r = panel.response.rect;
+                    let used = r.bottom() - 12. - content_top;
+                    crate::panel_controls::bottom_handle(ui, "display-height", r, |h| {
+                        if h.double_clicked() {
+                            self.pref.display_height = None
+                        } else if h.dragged() {
+                            self.pref.display_height =
+                                Some((used + h.drag_delta().y).clamp(72., limit))
+                        }
+                        save = h.drag_stopped() || h.double_clicked();
+                    });
+                }
             });
+        if save && std::env::var_os("IVA_SMOKE").is_none() {
+            if let Err(e) = self.pref.save() {
+                self.error = e.to_string();
+            }
+        }
         self.tools.display_bounds = Some(response.response.rect);
     }
     fn reset_display(&mut self, f: &Frame) {
@@ -162,6 +202,7 @@ impl App {
                 self.toggle_workspace();
             }
         }
+        self.permute_controls(ui);
         self.scientific_controls(ui);
         if !f.scalar() {
             ui.separator();

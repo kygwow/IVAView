@@ -599,9 +599,9 @@ pub fn view_picker(ui: &mut Ui, workspace: &mut Workspace, width: f32) {
                 ui.visuals().widgets.inactive.weak_bg_fill
             };
             let paint = ui.painter();
-            paint.rect_filled(r, 6., bg);
+            paint.rect_filled(r, 3., bg);
             if response.has_focus() || response.hovered() {
-                paint.rect_stroke(r, 6., (1.5, fg), egui::StrokeKind::Inside);
+                paint.rect_stroke(r, 3., (1.5, fg), egui::StrokeKind::Inside);
             }
             if span < 85. {
                 paint.text(
@@ -660,7 +660,7 @@ pub fn view_picker(ui: &mut Ui, workspace: &mut Workspace, width: f32) {
                         ui.visuals().text_color()
                     }),
             )
-            .corner_radius(6.);
+            .corner_radius(3.);
             if active {
                 button = button.fill(crate::ui::GOLD);
             }

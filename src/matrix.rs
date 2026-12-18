@@ -235,7 +235,7 @@ impl App {
             egui::pos2(sz.x / dpi / 2., sz.y / dpi - bottom - 10.),
             galley.size() + vec2(24., 14.),
         );
-        painter.rect_filled(rect, 6., Color32::from_rgb(15, 24, 40));
+        painter.rect_filled(rect, 3., Color32::from_rgb(15, 24, 40));
         painter.galley(rect.min + vec2(12., 7.), galley, GOLD);
     }
     pub fn matrix_view(&mut self, ui: &mut Ui, f: &Frame, bottom: f32) {

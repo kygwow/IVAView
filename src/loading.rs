@@ -78,10 +78,10 @@ impl Loading {
         ));
         let center = ctx.screen_rect().center();
         let r = egui::Rect::from_center_size(center, vec2(126., 46.));
-        p.rect_filled(r, 12., egui::Color32::from_rgb(23, 32, 48));
+        p.rect_filled(r, 5., egui::Color32::from_rgb(23, 32, 48));
         p.rect_stroke(
             r,
-            12.,
+            5.,
             (1., egui::Color32::from_rgb(104, 124, 151)),
             egui::StrokeKind::Inside,
         );

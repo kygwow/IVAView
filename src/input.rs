@@ -98,7 +98,7 @@ impl Default for Map {
                 action,
                 reverse: false,
             }),
-            clicks: [Click::Size, Click::Fullscreen],
+            clicks: [Click::Fullscreen, Click::Fullscreen],
         }
     }
 }

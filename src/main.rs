@@ -173,6 +173,7 @@ impl App {
         let init = self.initial.take();
         let budget = self.pref.cache;
         let serial = self.serial.clone();
+        let newest = self.sci.latest.clone();
         let latest = self.latest.clone();
         latest.store(id, std::sync::atomic::Ordering::Relaxed);
         std::thread::spawn(move || {
@@ -188,7 +189,7 @@ impl App {
                     drop(guard);
                     let _ = proxy.send_event(Msg::Mat(id, doc.clone(), decode));
                     while let Ok(job) = rx.recv() {
-                        let (page, ticket, _, sel) = rx.try_iter().last().unwrap_or(job);
+                        let (page, ticket, _, sel, _) = rx.try_iter().last().unwrap_or(job);
                         if let Some(s) = sel {
                             let t = Instant::now();
                             let msg = match doc.frame(&s, page) {
@@ -223,11 +224,11 @@ impl App {
                 st.index()?;
                 let _ = proxy.send_event(Msg::Count(id, st.count, st.layout.clone()));
                 while let Ok(i) = rx.recv() {
-                    let (page, ticket, mix, _) = rx.try_iter().last().unwrap_or(i);
-                    let result = match mix {
-                        Some(channels) => st.composite(page * channels.len(), &channels),
-                        None => st.get(page),
-                    };
+                    let (page, ticket, mix, _, plane) = rx.try_iter().last().unwrap_or(i);
+                    let result = st.section(plane, page, mix.as_deref(), || {
+                        latest.load(std::sync::atomic::Ordering::Relaxed) != id
+                            || newest.load(std::sync::atomic::Ordering::Relaxed) != ticket
+                    });
                     match result {
                         Ok(f) => {
                             let _ = proxy.send_event(Msg::Frame(id, page, ticket, f, 0.));
@@ -299,6 +300,19 @@ impl App {
         });
         ctx.all_styles_mut(|s| {
             s.animation_time = 0.;
+            let v = &mut s.visuals;
+            v.window_corner_radius = 5.into();
+            v.menu_corner_radius = 4.into();
+            let w = &mut v.widgets;
+            for b in [
+                &mut w.noninteractive,
+                &mut w.inactive,
+                &mut w.hovered,
+                &mut w.active,
+                &mut w.open,
+            ] {
+                b.corner_radius = 2.into();
+            }
             s.spacing.button_padding = vec2(6., 4.);
         });
         let proxy = self.proxy.clone();
@@ -775,6 +789,14 @@ impl ApplicationHandler<Msg> for App {
                 }
             }
             Msg::Count(id, n, layout) if id == self.generation => {
+                if let Some(f) = &self.frame {
+                    self.sci.dims = [
+                        f.w as usize,
+                        f.h as usize,
+                        layout.as_ref().map_or(n, |l| l.z),
+                    ];
+                    self.sci.cursor = self.sci.dims.map(|n| n / 2);
+                }
                 self.sci.axes = layout;
                 if self.sci.timing && n > 1 {
                     self.playing = true;
@@ -807,6 +829,23 @@ impl ApplicationHandler<Msg> for App {
             _ => return,
         }
         if let Some(path) = std::env::var_os("IVA_SMOKE") {
+            if std::env::var("IVA_PANEL").as_deref() == Ok("stack-xz") {
+                if self.sci.dims[2] < 2 {
+                    return;
+                }
+                if self.sci.plane != data::reslice::Plane::XZ {
+                    self.permute_stack(data::reslice::Plane::XZ);
+                    return;
+                }
+                if self
+                    .frame
+                    .as_ref()
+                    .is_none_or(|f| f.h != self.sci.dims[2] as u32)
+                {
+                    return;
+                }
+                self.inspector = true;
+            }
             if std::env::var("IVA_PANEL").as_deref() == Ok("composite") {
                 self.change_mix(true);
                 if !self.sci.mix || self.frame.as_ref().is_none_or(|f| f.scalar()) {
@@ -1117,13 +1156,43 @@ impl App {
             draw(self, edge, None, None);
             assert!(self.tools.display_hover && !self.inspector);
             draw(self, edge, None, None);
+            for _ in 0..3 {
+                draw(self, edge, None, None);
+            }
             let bounds = self.tools.display_bounds.unwrap();
             let button = bounds.min + vec2(120., 23.);
             for down in [None, Some(true), Some(false), None] {
                 draw(self, button, down, None);
             }
-            assert_eq!(self.tools.display_expanded, Some(true));
+            assert_eq!(
+                self.tools.display_expanded,
+                Some(true),
+                "initial {bounds:?}, after {:?}, height {:?}",
+                self.tools.display_bounds,
+                self.pref.display_height
+            );
             assert!(self.tools.display_bounds.unwrap().height() > bounds.height());
+            for _ in 0..3 {
+                draw(self, button, None, None);
+            }
+            let full = self.tools.display_bounds.unwrap();
+            let grip = full.center_bottom() - vec2(0., 6.);
+            let end = grip - vec2(0., 55.);
+            for (p, down) in [
+                (grip, None),
+                (grip, Some(true)),
+                (end, None),
+                (end, Some(false)),
+                (end, None),
+            ] {
+                draw(self, p, down, None);
+            }
+            assert!(
+                self.tools.display_bounds.unwrap().height() < full.height() - 40.,
+                "before {full:?}, after {:?}, height {:?}",
+                self.tools.display_bounds,
+                self.pref.display_height
+            );
             draw(self, edge, None, Some(true));
             draw(self, center, None, Some(false));
             assert!(self.inspector);

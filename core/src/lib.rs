@@ -6,6 +6,7 @@ use tiff::{
 pub type Result<T> = std::result::Result<T, Box<dyn std::error::Error + Send + Sync>>;
 mod formats;
 pub mod preview;
+pub mod reslice;
 pub mod science;
 pub use formats::*;
 #[cfg(not(windows))]

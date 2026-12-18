@@ -35,6 +35,10 @@ Hover at the right edge for **Display**. Arrays, files with scientific axes, sta
 
 For color images, each RGB multiplier ranges from 0 to 200%. The same balance applies across Z and T and resets to 100% when opening another file. It affects the rendered image, clipboard image and PNG export. Pixel probes and histograms retain their original values. Independent acquisition channels still have separate composite controls.
 
+The expanded **Display** panel has a height grip at the bottom. Drag it to resize or double-click to restore automatic height.
+
+For uniform stacks with multiple Z slices, choose **Display → Permute**. The first letter is horizontal and the second vertical. XY and YX step through Z, XZ and ZX through Y, YZ and ZY through X. The viewer remembers each slice position and keeps C and T independent. Sections use sample spacing in pixels with no physical aspect correction. XZ and YZ read the required row or column from every Z plane at the selected time, so uncached stacks may take longer. Timed animations use their original playback order.
+
 Drag the right or bottom handle of **Array Workspace** to resize one dimension, or the corner for both. Double-click a handle to restore its default size.
 
 [Orbit](examples/orbit-rgb.ome.tif) is a synthetic 16-bit RGB OME-TIFF. One TIFF page contains one interleaved RGB plane. IVA View exposes Z and T for this layout (one OME Channel with three samples per pixel). The example has six time points with seven depths each. Pages 1 and 8 show the same depth at different times. Use **Tab** to change either axis independently. Rebuild it with `uv run tools/fixtures/rgb_zt.py`.
@@ -46,6 +50,7 @@ Move to the left edge for folders and the bottom edge for thumbnails. Right-clic
 | Default control | Action |
 | --- | --- |
 | Tab | Pin or unpin Display |
+| Middle click | Toggle fullscreen (default) |
 | A | Auto-range the current plane |
 | Left / Right | Previous / next file |
 | Wheel | Zoom a single image or step through stack frames |

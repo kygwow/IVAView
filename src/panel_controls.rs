@@ -12,6 +12,19 @@ pub fn handles(
     name: &str,
     r: Rect,
     divider: Option<f32>,
+    update: impl FnMut(usize, egui::Response),
+) {
+    grips(ui, name, r, divider, false, update)
+}
+pub fn bottom_handle(ui: &mut Ui, name: &str, r: Rect, mut update: impl FnMut(egui::Response)) {
+    grips(ui, name, r, None, true, |_, h| update(h))
+}
+fn grips(
+    ui: &mut Ui,
+    name: &str,
+    r: Rect,
+    divider: Option<f32>,
+    bottom_only: bool,
     mut update: impl FnMut(usize, egui::Response),
 ) {
     let handles = [
@@ -42,6 +55,9 @@ pub fn handles(
             .enumerate()
             .take(if divider.is_some() { 4 } else { 3 })
     {
+        if bottom_only && i != 1 {
+            continue;
+        }
         let grip = Rect::from_center_size(center, sz);
         let h = ui
             .interact(grip, egui::Id::new((name, i)), Sense::click_and_drag())

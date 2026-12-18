@@ -648,6 +648,21 @@ fn orbit_rgb_depth_and_time_match_source_samples() {
         assert_eq!((f.w, f.h), (320, 320));
         assert_eq!(f.label(), "RGB 16");
         assert_eq!(f.sample(y * 320 + x), expected);
+        for plane in data::reslice::Plane::ALL {
+            let [u, v, s] = plane.axes();
+            let dims = [320, 320, 7];
+            let p = [x, y, z];
+            let section = stack
+                .section(plane, t * dims[s] + p[s], None, || false)
+                .unwrap();
+            assert_eq!(section.label(), "RGB 16");
+            assert_eq!((section.w, section.h), (dims[u] as u32, dims[v] as u32));
+            assert_eq!(
+                section.sample(p[v] * dims[u] + p[u]),
+                expected,
+                "{plane:?} t={t}"
+            );
+        }
     }
 }
 

@@ -1,9 +1,20 @@
 use super::*;
+use data::reslice::Plane;
 use data::science::{Channel, Layout};
 
-pub type Request = (usize, u64, Option<Vec<Channel>>, Option<mat::Selection>);
+pub type Request = (
+    usize,
+    u64,
+    Option<Vec<Channel>>,
+    Option<mat::Selection>,
+    Plane,
+);
 #[derive(Default)]
 pub struct Science {
+    pub plane: Plane,
+    pub dims: [usize; 3],
+    pub cursor: [usize; 3],
+    pub latest: Arc<std::sync::atomic::AtomicU64>,
     pub recent: std::collections::VecDeque<(usize, std::sync::Weak<Frame>)>,
     pub axes: Option<Layout>,
     pub mix: bool,
@@ -16,6 +27,9 @@ pub struct Science {
 impl App {
     pub fn send_plane(&mut self) {
         self.sci.ticket += 1;
+        self.sci
+            .latest
+            .store(self.sci.ticket, std::sync::atomic::Ordering::Relaxed);
         // Reuse live planes without a worker round trip or extending their cache lifetime.
         if !self.sci.mix {
             if let Some(f) = self
@@ -47,6 +61,7 @@ impl App {
                     self.sci.ticket,
                     mix,
                     self.mat.as_ref().and_then(|m| m.selected.clone()),
+                    self.sci.plane,
                 ))
                 .is_ok()
             {
@@ -79,6 +94,54 @@ impl App {
         self.send_plane();
         self.show_stack();
     }
+    pub fn permute_stack(&mut self, plane: Plane) {
+        let s = &mut self.sci;
+        if plane == s.plane || s.dims.contains(&0) {
+            return;
+        }
+        let c = s.axes.as_ref().filter(|_| !s.mix).map_or(1, |l| l.c);
+        let old = s.plane.axes()[2];
+        let axis = plane.axes()[2];
+        let t = self.page / c / s.dims[old];
+        s.cursor[old] = self.page / c % s.dims[old];
+        self.count = self.count / s.dims[old] * s.dims[axis];
+        self.page = (t * s.dims[axis] + s.cursor[axis]) * c + self.page % c;
+        self.shown = self.page;
+        s.plane = plane;
+        s.recent.clear();
+        self.view.fit();
+        self.playing = false;
+        self.error.clear();
+        self.send_plane();
+        self.show_stack();
+    }
+    pub fn permute_controls(&mut self, ui: &mut egui::Ui) {
+        if self.mat.is_some() || self.sci.timing || self.sci.dims[2] < 2 {
+            return;
+        }
+        let mut plane = self.sci.plane;
+        ui.horizontal(|ui| {
+            ui.label("Permute");
+            egui::ComboBox::from_id_salt("stack-plane")
+                .width(148.)
+                .selected_text(plane_label(plane))
+                .show_ui(ui, |ui| {
+                    for p in Plane::ALL {
+                        ui.selectable_value(&mut plane, p, plane_label(p));
+                    }
+                });
+        });
+        self.permute_stack(plane);
+        if self.sci.axes.is_none() {
+            let mut slice = self.page + 1;
+            if ui
+                .add(egui::Slider::new(&mut slice, 1..=self.count).text(axis_label(plane)))
+                .changed()
+            {
+                self.seek(slice - 1)
+            }
+        }
+    }
     pub fn scientific_controls(&mut self, ui: &mut egui::Ui) {
         let Some(l) = self.sci.axes.as_mut() else {
             return;
@@ -88,7 +151,9 @@ impl App {
         } else {
             self.page
         };
-        let mut xyz = l.coords(raw);
+        let plane = self.sci.plane;
+        let depth = self.sci.dims[plane.axes()[2]];
+        let mut xyz = [raw / l.c % depth, raw % l.c, raw / l.c / depth];
         let old = xyz;
         let title = if l.kind == "OME RGB" {
             format!("OME RGB    /    Z {}    T {}", l.z, l.t)
@@ -97,7 +162,10 @@ impl App {
         };
         crate::ui::section(ui, &title);
         ui.spacing_mut().slider_width = 144.;
-        for (axis, (label, n)) in [("Z", l.z), ("C", l.c), ("T", l.t)].into_iter().enumerate() {
+        for (axis, (label, n)) in [(axis_label(plane), depth), ("C", l.c), ("T", l.t)]
+            .into_iter()
+            .enumerate()
+        {
             if n < 2 || axis == 1 && self.sci.mix {
                 continue;
             }
@@ -105,10 +173,11 @@ impl App {
             ui.add(egui::Slider::new(&mut pos, 1..=n).text(label));
             xyz[axis] = pos - 1;
         }
+        let offset = xyz[2] * depth + xyz[0];
         let page = if self.sci.mix {
-            l.index(xyz) / l.c
+            offset
         } else {
-            l.index(xyz)
+            offset * l.c + xyz[1]
         };
         let mut mix = self.sci.mix;
         let mut changed = false;
@@ -166,4 +235,11 @@ impl App {
         }
         Duration::from_secs_f32(1. / self.fps)
     }
+}
+
+fn axis_label(p: Plane) -> &'static str {
+    ["X", "Y", "Z"][p.axes()[2]]
+}
+fn plane_label(p: Plane) -> String {
+    format!("{p:?}    /    {} slices", axis_label(p))
 }

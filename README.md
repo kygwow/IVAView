@@ -33,7 +33,7 @@ Browse nested MATLAB structs and cells, permute axes or switch between amplitude
 
 ## Image View
 
-**[Try the RGB + Z + T stack](docs/examples/orbit-rgb.ome.tif)** · 320 × 320 · 16 bits per color · 7 depths × 6 time points. The synthetic Orbit example opens in color. Press **Tab** and move **Z** to focus on different strands. Hold Z fixed and move **T** to see the pattern rotate. The wheel steps through all 42 planes.
+**[Try the RGB + Z + T stack](docs/examples/orbit-rgb.ome.tif)** · 320 × 320 · 16 bits per color · 7 depths × 6 time points. The synthetic Orbit example opens in color. Press **Tab** and move **Z** to focus on different strands. Hold Z fixed and move **T** to see the pattern rotate. The wheel steps through all 42 planes. Choose **Display → Permute** for XZ or YZ sections at the same time point. Click the wheel to toggle fullscreen.
 
 ![IVA View displaying a synthetic three-channel OME-TIFF with additive color and a histogram](docs/images/view.png)
 
