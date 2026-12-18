@@ -11,9 +11,10 @@ app="$stage/IVA View.app"
 contents="$app/Contents"
 mkdir -p "$contents"/{MacOS,Resources,Helpers,PlugIns}
 cp "$out/iva-view" "$contents/Helpers/"
-cp LICENSE THIRD_PARTY.md "$contents/Resources/"
+# Keep text notices out of Helpers, which codesign treats as nested code.
+cp LICENSE THIRD_PARTY.md HDF5-LICENSE.txt "$contents/Resources/"
 mkdir -p "$contents/Helpers/Codecs"
-cp "$out/libiva_arrays.dylib" "$out/libiva_mat73.dylib" HDF5-LICENSE.txt "$contents/Helpers/Codecs/"
+cp "$out/libiva_arrays.dylib" "$out/libiva_mat73.dylib" "$contents/Helpers/Codecs/"
 xcrun clang -O3 -dynamiclib -arch arm64 -mmacosx-version-min=14.0 macos/imageio.c \
     -framework ImageIO -framework CoreGraphics -framework CoreFoundation \
     -install_name @rpath/libiva_imageio.dylib -o "$contents/Helpers/Codecs/libiva_imageio.dylib"
