@@ -73,6 +73,8 @@ pub struct Browser {
     pub pending: Option<isize>,
     pub first: usize,
     pub tree: bool,
+    pub grid: bool,
+    pub grid_focus: Option<(usize, usize)>,
     pub strip: bool,
     pub pinned: bool,
     pub tree_pin: bool,
@@ -144,6 +146,7 @@ impl Browser {
         if select {
             self.select_path(&dir);
             self.files.clear();
+            self.grid_focus = None;
             self.index = None;
             self.first = 0;
             self.last.clear();
@@ -267,13 +270,13 @@ impl App {
     pub fn folder(&mut self, p: PathBuf) {
         self.playing = false;
         self.tools.slides = None;
-        self.nav.browse_strip = true;
+        self.nav.browse_strip = !self.nav.grid;
         self.error.clear();
         self.nav.pending = None;
-        self.nav.choose_first = true;
+        self.nav.choose_first = !self.nav.grid;
         self.nav.tree = true;
         self.nav.list(p, true, self.proxy.clone());
-        self.nav.strip = true;
+        self.nav.strip = !self.nav.grid;
     }
     pub fn update_browser(&mut self, msg: Update) {
         match msg {

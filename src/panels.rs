@@ -134,7 +134,7 @@ impl App {
             }
         }
     }
-    fn favorites(&mut self, ui: &mut Ui, dir: &std::path::Path, height: f32) {
+    pub(crate) fn favorites(&mut self, ui: &mut Ui, dir: &std::path::Path, height: f32) {
         // Resolve Windows known folders only when the tree is actually used.
         let favorites = self.pref.favorites.get_or_insert_with(|| {
             directories::UserDirs::new()
@@ -246,27 +246,111 @@ impl App {
         }
     }
 
+    pub(crate) fn thumbnail_tile(
+        &self,
+        ui: &mut Ui,
+        p: &std::path::Path,
+        number: usize,
+        step: f32,
+    ) -> egui::Response {
+        let active = p == self.file;
+        let (rect, response) =
+            ui.allocate_exact_size(vec2(step, step * 0.72 + 25.), egui::Sense::click());
+        let r = rect.shrink(2.);
+        let paint = ui.painter_at(r);
+        paint.rect_filled(
+            r,
+            6.,
+            if active {
+                GOLD
+            } else if response.hovered() {
+                MUTED
+            } else {
+                tone(
+                    ui,
+                    Color32::from_rgb(36, 48, 66),
+                    Color32::from_rgb(224, 234, 246),
+                )
+            },
+        );
+        let mut image = r.shrink(3.);
+        image.max.y -= 21.;
+        paint.rect_filled(image, 4., Color32::from_rgb(13, 18, 26));
+        if let Some(Some((tex, stacked))) = self.nav.thumbs.get(p) {
+            let d = tex.size_vec2();
+            let shift = if *stacked { vec2(8., 8.) } else { Vec2::ZERO };
+            let fit = ((image.width() - shift.x) / d.x).min((image.height() - shift.y) / d.y);
+            let front = egui::Rect::from_center_size(
+                image.center() + vec2(-shift.x, shift.y) * 0.5,
+                d * fit,
+            );
+            if *stacked {
+                for offset in [8., 4., 0.] {
+                    let r = front.translate(vec2(offset, -offset));
+                    paint.rect_filled(r.expand(1.), 1., Color32::from_gray(195));
+                    if offset > 0. {
+                        paint.image(
+                            tex.id(),
+                            r,
+                            egui::Rect::from_min_max(egui::Pos2::ZERO, egui::pos2(1., 1.)),
+                            Color32::from_gray(165),
+                        );
+                    }
+                }
+            }
+            paint.image(
+                tex.id(),
+                front,
+                egui::Rect::from_min_max(egui::Pos2::ZERO, egui::pos2(1., 1.)),
+                Color32::WHITE,
+            );
+        } else {
+            paint.text(
+                image.center(),
+                Align2::CENTER_CENTER,
+                if self.nav.thumbs.contains_key(p) {
+                    "!"
+                } else {
+                    "…"
+                },
+                egui::FontId::proportional(16.),
+                MUTED,
+            );
+        }
+        paint.text(
+            r.left_bottom() + vec2(6., -12.),
+            Align2::LEFT_CENTER,
+            file_title(ui, &format!("{}   {}", number, name(p)), r.width() - 12.),
+            egui::FontId::proportional(11.),
+            if active || (response.hovered() == ui.visuals().dark_mode) {
+                Color32::BLACK
+            } else {
+                Color32::WHITE
+            },
+        );
+        response.on_hover_text(name(p))
+    }
     pub fn panels(&mut self, ctx: &egui::Context) {
         let size = ctx.screen_rect().size();
         let pointer = ctx.pointer_hover_pos();
-        let grip_id = egui::Id::new("folders-width");
-        let resizing = ctx.is_being_dragged(grip_id) || ctx.drag_stopped_id() == Some(grip_id);
+        let resizing = crate::explorer::resizing(ctx);
         if let Some(p) = pointer {
             if p.x < 8. && !ctx.is_using_pointer() {
                 self.nav.tree = true;
-            } else if p.x > self.pref.beside_tree(size.x) + 3. && !resizing {
+            } else if p.x > self.pref.beside_tree(size.x) + 3. && !resizing && !self.nav.grid {
                 self.nav.browse_strip = false;
                 self.nav.tree = false
             }
-            if p.y > size.y - 10. && !ctx.is_using_pointer() {
+            if p.y > size.y - 10. && !resizing && !ctx.is_using_pointer() && !self.nav.grid {
                 self.nav.strip = true;
             } else if p.y < size.y - self.pref.thumb - 70. {
                 self.nav.strip = self.nav.browse_strip
             }
         }
-        let tree = self.nav.tree || self.nav.tree_pin;
-        let strip = (self.nav.strip || self.nav.pinned) && !self.nav.files.is_empty();
-        if !strip && !self.nav.last.is_empty() {
+        let tree = self.nav.tree || self.nav.tree_pin || self.nav.grid;
+        let strip =
+            !self.nav.grid && (self.nav.strip || self.nav.pinned) && !self.nav.files.is_empty();
+        if !strip && !self.nav.grid && !self.nav.last.is_empty() {
             self.nav
                 .visible(vec![], self.proxy.clone(), self.pref.background)
         }
@@ -274,94 +358,9 @@ impl App {
             self.fonts(ctx);
         }
         if tree && !self.tools.settings && !self.tools.help {
-            Area::new("folders".into())
-                .anchor(Align2::LEFT_TOP, vec2(8., 8.))
-                .order(Order::Foreground)
-                .show(ctx, |ui| {
-                    let panel = card(ctx).inner_margin(12).show(ui, |ui| {
-                        ui.set_width(self.pref.folder_width(size.x));
-                        ui.horizontal(|ui| {
-                            ui.label(Text::new("Folders").size(18.).strong());
-                            if ui.selectable_label(self.nav.tree_pin, "Pin").clicked() {
-                                self.nav.tree_pin ^= true
-                            }
-                            if ui.button("Browse…").clicked() {
-                                self.pick_folder()
-                            }
-                        });
-                        ui.separator();
-                        let dir = self.nav.folder.clone();
-                        let height = (size.y
-                            - if strip {
-                                self.pref.thumb * 0.72 + 207.
-                            } else {
-                                147.
-                            })
-                        .max(80.);
-                        let before = ui.cursor().top();
-                        self.favorites(ui, &dir, height);
-                        let height = height - (ui.cursor().top() - before) + 22.;
-                        if self.nav.loading.contains_key(&dir) {
-                            ui.label(Text::new("Loading…").color(muted(ui)));
-                        } else if !self.nav.notice.is_empty() {
-                            ui.add(
-                                egui::Label::new(Text::new(&self.nav.notice).color(accent(ui)))
-                                    .truncate(),
-                            )
-                            .on_hover_text(&self.nav.notice);
-                        } else {
-                            ui.label(
-                                Text::new(format!(
-                                    "Folders  {}    ·    Images  {}",
-                                    self.nav.children.get(&dir).map_or(0, Vec::len),
-                                    self.nav.files.len()
-                                ))
-                                .color(muted(ui)),
-                            );
-                        }
-                        if let Some((p, select)) =
-                            Self::tree_rows(&mut self.nav, ui, (height - 34.).max(60.))
-                        {
-                            if select {
-                                self.folder(p)
-                            } else {
-                                self.nav.toggle(p, self.proxy.clone())
-                            }
-                        }
-                    });
-                    let rect = panel.response.rect;
-                    let grip = egui::Rect::from_center_size(
-                        rect.right_center() - vec2(6., 0.),
-                        vec2(11., rect.height() - 20.),
-                    );
-                    let handle = ui
-                        .interact(grip, grip_id, egui::Sense::click_and_drag())
-                        .on_hover_cursor(egui::CursorIcon::ResizeHorizontal);
-                    let color = if handle.hovered() || handle.dragged() {
-                        accent(ui)
-                    } else {
-                        muted(ui).gamma_multiply(0.55)
-                    };
-                    ui.painter().vline(
-                        grip.center().x,
-                        grip.center().y - 18. ..=grip.center().y + 18.,
-                        (2.5, color),
-                    );
-                    if handle.dragged() {
-                        self.pref.tree_width = (self.pref.folder_width(size.x)
-                            + handle.drag_delta().x)
-                            .clamp(220., (size.x - 70.).max(220.));
-                        ctx.request_repaint();
-                    }
-                    if handle.double_clicked() {
-                        self.pref.tree_width = prefs::Prefs::default().tree_width;
-                    }
-                    if handle.drag_stopped() || handle.double_clicked() {
-                        self.save();
-                    }
-                });
+            self.explorer(ctx, size, strip);
         }
-        if strip && !self.tools.settings && !self.tools.help {
+        if strip && !self.nav.grid && !self.tools.settings && !self.tools.help {
             let step = self.pref.thumb;
             let n = self.nav.files.len();
             let slots = (((size.x - 30.) / step) as usize).clamp(1, 36).min(n);
@@ -387,99 +386,7 @@ impl App {
                         ui.horizontal(|ui| {
                             ui.spacing_mut().item_spacing.x = 0.;
                             for (i, p) in files.iter().enumerate() {
-                                let active = *p == self.file;
-                                let (rect, response) = ui.allocate_exact_size(
-                                    vec2(step, step * 0.72 + 25.),
-                                    egui::Sense::click(),
-                                );
-                                let r = rect.shrink(2.);
-                                let paint = ui.painter_at(r);
-                                paint.rect_filled(
-                                    r,
-                                    6.,
-                                    if active {
-                                        GOLD
-                                    } else if response.hovered() {
-                                        MUTED
-                                    } else {
-                                        tone(
-                                            ui,
-                                            Color32::from_rgb(36, 48, 66),
-                                            Color32::from_rgb(224, 234, 246),
-                                        )
-                                    },
-                                );
-                                let mut image = r.shrink(3.);
-                                image.max.y -= 21.;
-                                paint.rect_filled(image, 4., Color32::from_rgb(13, 18, 26));
-                                if let Some(Some((tex, stacked))) = self.nav.thumbs.get(p) {
-                                    let d = tex.size_vec2();
-                                    let shift = if *stacked { vec2(8., 8.) } else { Vec2::ZERO };
-                                    let fit = ((image.width() - shift.x) / d.x)
-                                        .min((image.height() - shift.y) / d.y);
-                                    let front = egui::Rect::from_center_size(
-                                        image.center() + vec2(-shift.x, shift.y) * 0.5,
-                                        d * fit,
-                                    );
-                                    if *stacked {
-                                        for offset in [8., 4., 0.] {
-                                            let r = front.translate(vec2(offset, -offset));
-                                            paint.rect_filled(
-                                                r.expand(1.),
-                                                1.,
-                                                Color32::from_gray(195),
-                                            );
-                                            if offset > 0. {
-                                                paint.image(
-                                                    tex.id(),
-                                                    r,
-                                                    egui::Rect::from_min_max(
-                                                        egui::Pos2::ZERO,
-                                                        egui::pos2(1., 1.),
-                                                    ),
-                                                    Color32::from_gray(165),
-                                                );
-                                            }
-                                        }
-                                    }
-                                    paint.image(
-                                        tex.id(),
-                                        front,
-                                        egui::Rect::from_min_max(
-                                            egui::Pos2::ZERO,
-                                            egui::pos2(1., 1.),
-                                        ),
-                                        Color32::WHITE,
-                                    );
-                                } else {
-                                    paint.text(
-                                        image.center(),
-                                        Align2::CENTER_CENTER,
-                                        if self.nav.thumbs.contains_key(p) {
-                                            "!"
-                                        } else {
-                                            "…"
-                                        },
-                                        egui::FontId::proportional(16.),
-                                        MUTED,
-                                    );
-                                }
-                                paint.text(
-                                    r.left_bottom() + vec2(6., -12.),
-                                    Align2::LEFT_CENTER,
-                                    file_title(
-                                        ui,
-                                        &format!("{}   {}", start + i + 1, name(p)),
-                                        r.width() - 12.,
-                                    ),
-                                    egui::FontId::proportional(11.),
-                                    if active || (response.hovered() == ui.visuals().dark_mode) {
-                                        Color32::BLACK
-                                    } else {
-                                        Color32::WHITE
-                                    },
-                                );
-                                if response.on_hover_text(name(p)).clicked() {
+                                if self.thumbnail_tile(ui, p, start + i + 1, step).clicked() {
                                     self.open(p.clone())
                                 }
                             }

@@ -218,6 +218,16 @@ impl App {
         if !ctx.input(|i| i.key_down(Key::V)) {
             self.tools.hold = false;
         }
+        if key(Key::Escape)
+            && self.nav.grid
+            && !self.tools.settings
+            && !self.tools.help
+            && !self.tools.menu
+        {
+            self.nav.grid = false;
+            self.nav.tree = false;
+            return;
+        }
         if key(Key::Escape) {
             self.tools.point = None;
             if let Some(m) = &mut self.mat {
@@ -315,12 +325,16 @@ impl App {
                 .show(ctx, |ui| self.menu(ui, ctx, &f, sz));
         }
         let pointer = ctx.pointer_hover_pos();
-        let bottom = if (self.nav.strip || self.nav.pinned) && !self.nav.files.is_empty() {
+        let bottom = if !self.nav.grid
+            && (self.nav.strip || self.nav.pinned)
+            && !self.nav.files.is_empty()
+        {
             self.pref.thumb * 0.72 + 63.
         } else {
             0.
         };
-        let transport = self.count > 1
+        let transport = !self.nav.grid
+            && self.count > 1
             && (self.mat.as_ref().is_some_and(|m| m.panel_view())
                 || self.inspector
                 || self.pref.pin_stack
@@ -411,7 +425,7 @@ impl App {
                 }
                 response.context_menu(|ui| self.menu(ui, ctx, &f, sz));
             });
-        if self.inspector {
+        if self.inspector && !self.nav.grid {
             egui::Area::new("display".into())
                 .order(egui::Order::Foreground)
                 .anchor(Align2::RIGHT_TOP, vec2(-14., 14.))
@@ -427,12 +441,23 @@ impl App {
                 });
         }
         if transport {
+            // Keep the bottom resize handle accessible beside the stack controls.
+            let tree_space = if self.nav.tree || self.nav.tree_pin {
+                self.pref.beside_tree(sz.x / dpi)
+            } else {
+                0.
+            };
+            let offset = if sz.x / dpi - tree_space >= 410. {
+                tree_space
+            } else {
+                0.
+            };
             egui::Area::new("transport".into())
                 .order(egui::Order::Foreground)
-                .anchor(Align2::CENTER_BOTTOM, vec2(0., -bottom - 10.))
+                .anchor(Align2::CENTER_BOTTOM, vec2(offset * 0.5, -bottom - 10.))
                 .show(ctx, |ui| {
                     card(ctx).inner_margin(10).show(ui, |ui| {
-                        let width = sz.x / dpi;
+                        let width = sz.x / dpi - offset;
                         ui.set_max_width((width - 44.).max(160.));
                         ui.horizontal_wrapped(|ui| {
                             ui.spacing_mut().item_spacing.x = 6.;

@@ -296,7 +296,7 @@ impl App {
             m.open = !m.open;
         }
         m.bounds = None;
-        if self.nav.tree && !self.nav.tree_pin {
+        if self.nav.grid || (self.nav.tree && !self.nav.tree_pin) {
             return;
         }
         let size = ctx.screen_rect().size();

@@ -43,6 +43,10 @@ Move to the left edge for folders and the bottom edge for thumbnails. Right-clic
 | Drag / double-click | Pan / toggle full screen |
 | F / 1 | Fit / native pixel scale |
 
+Select **Grid ›** in the folder tree to expand the current folder on its right. Pick a folder to browse it without opening its first file. Click a thumbnail to load it, double-click to return to the viewer or use **‹ Grid** to collapse the pane. **Esc** dismisses the expanded view. The bottom thumbnail strip is hidden while the grid is open.
+
+Drag the bottom edge to adjust height, the right edge to change width or the lower-right corner to change both. Drag the inner divider to adjust the split. Double-click a handle to reset it. Sizes are saved between sessions.
+
 Expand **Favorites** inside the folder tree. **+ Current** adds the selected folder. **Edit** lets you rename, reorder or remove shortcuts without changing folders on disk.
 
 The bottom strip draws layered thumbnails for stacks. Windows Explorer has a separate, optional TIFF provider under **Settings → General**. It marks multi-page files reported by Windows Imaging Component. File associations alone do not enable this provider. Cached Explorer thumbnails may retain an earlier appearance.

@@ -85,6 +85,8 @@ pub struct Prefs {
     pub cache: usize,
     pub geometry: Option<(i32, i32, u32, u32)>,
     pub tree_width: f32,
+    pub tree_height: f32,
+    pub grid_width: f32,
     pub thumb: f32,
     pub fps: f32,
 }
@@ -104,6 +106,8 @@ impl Default for Prefs {
             cache: 96,
             geometry: None,
             tree_width: 220.,
+            tree_height: 400.,
+            grid_width: 510.,
             thumb: 110.,
             fps: 12.,
         }

@@ -5,6 +5,7 @@ mod bench;
 mod browser;
 mod diagnostics;
 mod edit;
+mod explorer;
 mod science;
 use iva_core as data;
 #[cfg(windows)]
@@ -548,6 +549,7 @@ impl ApplicationHandler<Msg> for App {
                         if mode == "edit" {
                             self.start_edit();
                         }
+                        self.nav.grid = mode == "grid";
                         self.nav.tree_pin = mode == "folders" || mode == "all";
                         self.nav.pinned = self.nav.tree_pin;
                         if mode == "folder-resize" {
@@ -793,7 +795,7 @@ impl ApplicationHandler<Msg> for App {
                 return;
             }
             if self.gpu.is_some()
-                && (!self.nav.pinned
+                && (!(self.nav.pinned || self.nav.grid)
                     || (!self.nav.last.is_empty() && self.nav.thumbs.len() == self.nav.last.len())
                     || self.start.elapsed().as_secs() > 8)
             {
@@ -1049,14 +1051,8 @@ impl App {
     fn test_folder_resize(&mut self) {
         let ctx = egui::Context::default();
         self.nav.tree = true;
-        for (x, pressed) in [
-            (246., None),
-            (246., None),
-            (246., Some(true)),
-            (400., None),
-            (400., Some(false)),
-        ] {
-            let pos = egui::pos2(x, 110.);
+        let draw = |app: &mut Self, x, y, pressed: Option<bool>| {
+            let pos = egui::pos2(x, y);
             let mut input = egui::RawInput {
                 screen_rect: Some(egui::Rect::from_min_size(
                     egui::Pos2::ZERO,
@@ -1073,13 +1069,36 @@ impl App {
                     modifiers: Default::default(),
                 });
             }
-            let _ = ctx.run(input, |c| self.panels(c));
-        }
+            let _ = ctx.run(input, |c| app.panels(c));
+        };
+        let drag = |app: &mut Self, (x, y), (u, v)| {
+            draw(app, x, y, None);
+            draw(app, x, y, None);
+            draw(app, x, y, Some(true));
+            draw(app, u, v, None);
+            draw(app, u, v, Some(false));
+        };
+        drag(self, (246., 110.), (400., 110.));
+        assert!(self.nav.tree && self.pref.tree_width > 350.);
+        drag(self, (124., 428.), (124., 345.));
         assert!(
-            self.nav.tree && self.pref.tree_width > 350.,
-            "Folder resize lost drag: {}",
-            self.pref.tree_width
+            self.pref.tree_height < 340.,
+            "vertical {}",
+            self.pref.tree_height
         );
+        let corner = (26. + self.pref.tree_width, 26. + self.pref.tree_height);
+        drag(self, corner, (corner.0 - 65., corner.1 + 65.));
+        assert!(
+            self.pref.tree_width < 340. && self.pref.tree_height > 360.,
+            "corner"
+        );
+        drag(self, (188., 32.), (188., 32.));
+        assert!(self.nav.grid, "expand grid");
+        let x = 30. + self.pref.tree_width;
+        drag(self, (x, 150.), (x - 48., 150.));
+        assert!(self.nav.grid && self.pref.tree_width < 280., "divider");
+        drag(self, (188., 32.), (188., 32.));
+        assert!(!self.nav.grid, "collapse grid");
         self.nav.tree_pin = true;
     }
     fn test_point(&mut self, mode: &str) {
