@@ -203,6 +203,13 @@ impl App {
         let sz = vec2(size.width as f32, size.height as f32);
         let dpi = ctx.pixels_per_point();
         let key = |k| ctx.input(|i| i.key_pressed(k));
+        if !self.tools.settings
+            && !self.tools.help
+            && !self.tools.menu
+            && ctx.input(|i| i.modifiers.command && i.key_pressed(Key::G))
+        {
+            self.toggle_grid();
+        }
         if key(Key::O) && ctx.input(|i| i.modifiers.command) {
             self.choose();
         }
@@ -249,6 +256,10 @@ impl App {
             if let Some(f) = &self.frame {
                 self.view.filter = self.pref.filters[(self.view.scale(f, sz) >= 1.) as usize];
             }
+            return;
+        }
+        if self.nav.grid && !self.tools.menu {
+            // Keep grid input separate from image shortcuts, including Delete.
             return;
         }
         self.archive_bar(ctx);

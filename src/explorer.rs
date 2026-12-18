@@ -60,7 +60,41 @@ impl Layout {
         }
     }
 }
+fn move_cursor(key: egui::Key, current: Option<usize>, n: usize, cols: usize) -> Option<usize> {
+    use egui::Key::*;
+    if n == 0 {
+        return None;
+    }
+    let i = current.unwrap_or(0).min(n - 1);
+    let step = match key {
+        Home => return Some(0),
+        End => return Some(n - 1),
+        ArrowLeft => -1,
+        ArrowRight => 1,
+        ArrowUp => -(cols as isize),
+        ArrowDown => cols as isize,
+        _ => return None,
+    };
+    Some(if current.is_none() {
+        0
+    } else {
+        i.saturating_add_signed(step).min(n - 1)
+    })
+}
 impl App {
+    pub(crate) fn toggle_grid(&mut self) {
+        self.nav.grid = !self.nav.grid;
+        self.nav.tree = self.nav.grid;
+        self.nav.grid_focus = None;
+        self.nav.grid_cursor = None;
+        self.nav.browse_strip = false;
+        self.nav.strip = false;
+        if self.nav.grid {
+            self.playing = false;
+            self.tools.slides = None;
+        }
+    }
+
     pub fn explorer(&mut self, ctx: &egui::Context, size: Vec2, strip: bool) {
         let grid = self.nav.grid;
         let layout = Layout::new(&self.pref, size, grid, strip);
@@ -88,15 +122,12 @@ impl App {
                                 .on_hover_text(if grid {
                                     "Collapse the thumbnail pane"
                                 } else {
-                                    "Show folder thumbnails on the right"
+                                    "Show folder thumbnails on the right (Ctrl+G)"
                                 })
                                 .clicked()
                             {
-                                self.nav.grid = !grid;
+                                self.toggle_grid();
                                 self.nav.tree = true;
-                                self.nav.grid_focus = None;
-                                self.nav.browse_strip = false;
-                                self.nav.strip = false;
                                 ctx.request_repaint();
                             }
                         });
@@ -148,28 +179,44 @@ impl App {
         let header = ui.available_width();
         ui.horizontal(|ui| {
             ui.set_min_height(ui.spacing().interact_size.y);
-            let hint = if header > 320. { 156. } else { 0. };
-            ui.add_sized(
-                [header - hint - 8., ui.spacing().interact_size.y],
-                egui::Label::new(
-                    egui::RichText::new(name(&self.nav.folder))
-                        .strong()
-                        .color(accent(ui)),
-                )
-                .truncate(),
-            )
-            .on_hover_text(self.nav.folder.display().to_string());
-            if hint > 0. {
-                ui.small("Double-click to view");
-            }
+            let hint = if header > 335. {
+                "Arrows to move   ·   Enter to open"
+            } else {
+                ""
+            };
+            let title = if self.nav.folder.as_os_str().is_empty() {
+                "Folder grid".into()
+            } else {
+                name(&self.nav.folder)
+            };
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                if !hint.is_empty() {
+                    ui.label(egui::RichText::new(hint).size(12.).color(muted(ui)));
+                }
+                ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
+                    ui.add(
+                        egui::Label::new(egui::RichText::new(title).strong().color(accent(ui)))
+                            .truncate(),
+                    )
+                    .on_hover_text(self.nav.folder.display().to_string());
+                });
+            });
         });
         ui.separator();
         if n == 0 {
-            ui.label(if self.nav.loading.contains_key(&self.nav.folder) {
-                "Loading…"
+            if self.nav.loading.contains_key(&self.nav.folder) {
+                ui.label("Loading…");
             } else {
-                "No supported images in this folder"
-            });
+                ui.add_space(16.);
+                ui.label(if self.nav.folder.as_os_str().is_empty() {
+                    "Choose a folder to browse."
+                } else {
+                    "No supported images in this folder."
+                });
+                if ui.button("Browse…").clicked() {
+                    self.pick_folder();
+                }
+            }
             return;
         }
         let width = (ui.available_width() - ui.spacing().scroll.bar_width - 5.).max(34.);
@@ -179,7 +226,23 @@ impl App {
         let mut scroll = egui::ScrollArea::vertical()
             .id_salt(("folder-grid", &self.nav.folder))
             .auto_shrink([false, false]);
-        if let Some(i) = self.nav.index {
+        let mut selection = None;
+        if !ui.ctx().wants_keyboard_input() && !ui.memory(|m| m.any_popup_open()) {
+            use egui::Key::*;
+            let current = self.nav.grid_cursor.or(self.nav.index).filter(|i| *i < n);
+            if let Some(key) = ui.input(|i| {
+                [ArrowLeft, ArrowRight, ArrowUp, ArrowDown, Home, End, Enter]
+                    .into_iter()
+                    .find(|k| i.modifiers.is_none() && i.key_pressed(*k))
+            }) {
+                if key == Enter {
+                    selection = Some((current.unwrap_or(0), true));
+                } else {
+                    self.nav.grid_cursor = move_cursor(key, current, n, columns);
+                }
+            }
+        }
+        if let Some(i) = self.nav.grid_cursor.or(self.nav.index) {
             if self.nav.grid_focus != Some((i, columns)) {
                 let y = (i / columns) as f32 * (row + ui.spacing().item_spacing.y);
                 let h = ui.available_height();
@@ -187,7 +250,6 @@ impl App {
                 self.nav.grid_focus = Some((i, columns));
             }
         }
-        let mut selection = None;
         let mut paths = vec![];
         scroll.show_rows(ui, row, n.div_ceil(columns), |ui, rows| {
             for r in rows {
@@ -207,6 +269,7 @@ impl App {
         self.nav
             .visible(paths, self.proxy.clone(), self.pref.background);
         if let Some((i, close)) = selection {
+            self.nav.grid_cursor = None;
             self.nav.grid_focus = Some((i, columns));
             if self.nav.index != Some(i) || self.frame.is_none() {
                 self.open(self.nav.files[i].clone());
@@ -316,6 +379,15 @@ impl App {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn cursor_stays_in_grid() {
+        use egui::Key::*;
+        assert_eq!(move_cursor(ArrowDown, Some(1), 11, 4), Some(5));
+        assert_eq!(move_cursor(ArrowDown, Some(7), 11, 4), Some(10));
+        assert_eq!(move_cursor(ArrowUp, Some(2), 11, 4), Some(0));
+        assert_eq!(move_cursor(End, None, 0, 4), None);
+        assert_eq!(move_cursor(ArrowRight, None, 11, 4), Some(0));
+    }
     #[test]
     fn resizing_survives_restart_and_small_windows() {
         let pref = prefs::Prefs {

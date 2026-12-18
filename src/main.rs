@@ -1026,6 +1026,9 @@ fn main() {
 // Run with IVA_SMOKE and IVA_PANEL=keys against the three-page test stack.
 impl App {
     fn handle_tab(&mut self, input: &mut egui::RawInput, ctx: &egui::Context) {
+        if self.nav.grid || self.tools.editor.is_some() || self.tools.settings || self.tools.help {
+            return;
+        }
         input.events.retain(|event| {
             if let egui::Event::Key {
                 key: egui::Key::Tab,
@@ -1099,6 +1102,45 @@ impl App {
         assert!(self.nav.grid && self.pref.tree_width < 280., "divider");
         drag(self, (188., 32.), (188., 32.));
         assert!(!self.nav.grid, "collapse grid");
+        // Exercise keyboard-only entry, movement without opening, and dismissal.
+        let win = self.win.clone().unwrap();
+        let files = std::mem::replace(&mut self.nav.files, vec![self.file.clone(); 8]);
+        let original = self.nav.index.replace(0);
+        let press = |app: &mut App, key: egui::Key, command: bool| {
+            for pressed in [true, false] {
+                let modifiers = egui::Modifiers {
+                    command,
+                    ctrl: command,
+                    ..Default::default()
+                };
+                let mut input = egui::RawInput {
+                    screen_rect: Some(egui::Rect::from_min_size(
+                        egui::Pos2::ZERO,
+                        vec2(800., 600.),
+                    )),
+                    modifiers,
+                    ..Default::default()
+                };
+                input.events.push(egui::Event::Key {
+                    key,
+                    physical_key: None,
+                    pressed,
+                    repeat: false,
+                    modifiers,
+                });
+                let _ = ctx.run(input, |c| app.ui(c, &win));
+            }
+        };
+        press(self, egui::Key::G, true);
+        assert!(self.nav.grid);
+        press(self, egui::Key::ArrowRight, false);
+        assert_eq!(self.nav.grid_cursor, Some(1));
+        assert_eq!(self.nav.index, Some(0));
+        press(self, egui::Key::Home, false);
+        press(self, egui::Key::Enter, false);
+        assert!(!self.nav.grid);
+        self.nav.files = files;
+        self.nav.index = original;
         self.nav.tree_pin = true;
     }
     fn test_point(&mut self, mode: &str) {

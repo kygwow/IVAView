@@ -317,6 +317,7 @@ impl App {
         });
         ui.separator();
         ui.menu_button("Workspace", |ui| {
+            item!(ui, "Folder grid", "Ctrl+G", self.toggle_grid());
             ui.checkbox(&mut self.nav.tree_pin, "Folders");
             ui.checkbox(&mut self.nav.pinned, "Thumbnails    T");
             item!(

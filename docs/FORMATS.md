@@ -43,7 +43,7 @@ Move to the left edge for folders and the bottom edge for thumbnails. Right-clic
 | Drag / double-click | Pan / toggle full screen |
 | F / 1 | Fit / native pixel scale |
 
-Select **Grid ›** in the folder tree to expand the current folder on its right. Pick a folder to browse it without opening its first file. Click a thumbnail to load it, double-click to return to the viewer or use **‹ Grid** to collapse the pane. **Esc** dismisses the expanded view. The bottom thumbnail strip is hidden while the grid is open.
+Press **Ctrl+G** or select **Grid ›** in the folder tree to expand the current folder on its right. Pick a folder to browse it without opening its first file. Use the arrow keys or **Home** and **End** to move the focus ring without opening files. A check mark identifies the open image. Press **Enter** to open the focused image. Click a thumbnail to load it, double-click to return to the viewer or use **‹ Grid** to collapse the pane. **Esc** dismisses the expanded view. The bottom thumbnail strip is hidden while the grid is open.
 
 Drag the bottom edge to adjust height, the right edge to change width or the lower-right corner to change both. Drag the inner divider to adjust the split. Double-click a handle to reset it. Sizes are saved between sessions.
 

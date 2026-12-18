@@ -74,6 +74,7 @@ pub struct Browser {
     pub first: usize,
     pub tree: bool,
     pub grid: bool,
+    pub grid_cursor: Option<usize>,
     pub grid_focus: Option<(usize, usize)>,
     pub strip: bool,
     pub pinned: bool,
@@ -147,6 +148,7 @@ impl Browser {
             self.select_path(&dir);
             self.files.clear();
             self.grid_focus = None;
+            self.grid_cursor = None;
             self.index = None;
             self.first = 0;
             self.last.clear();
@@ -174,6 +176,7 @@ impl Browser {
             self.browse_strip = false;
             self.list(parent.into(), true, proxy);
         }
+        self.grid_cursor = None;
         self.index = self.files.iter().position(|x| x == file);
         self.first = self.index.unwrap_or(0).saturating_sub(2);
     }

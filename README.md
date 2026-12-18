@@ -41,7 +41,7 @@ Press **Tab** to inspect the histogram, display range and metadata. Panels float
 
 | Task | Default controls |
 | --- | --- |
-| Browse folders | Move to the left edge. Select **Grid ›** to browse thumbnails beside the tree. Double-click an image to return to the viewer. Use **Favorites → + Current** to bookmark the folder and **Edit** to rename, reorder or remove shortcuts. |
+| Browse folders | Move to the left edge. Select **Grid ›** to browse thumbnails beside the tree. Press **Ctrl+G** to toggle the grid. Move with the arrow keys and open with **Enter** or a double-click. Use **Favorites → + Current** to bookmark the folder and **Edit** to rename, reorder or remove shortcuts. |
 | Navigate files and stacks | Use **← / →** to change files. Move to the bottom edge or press **T** for thumbnails. Layered thumbnails mark stacks. Scroll through planes or press **Space** to play. |
 | Inspect 16-bit and floating-point TIFFs | Press **A** for automatic contrast and click a pixel to read its value. Press **1** for native scale or **F** to fit. |
 | Explore OME-TIFF and ImageJ stacks | Step through planes. For compatible OME-TIFFs, navigate Z, C and T and combine channels with individual colors and display ranges. |

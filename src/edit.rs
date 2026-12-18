@@ -174,12 +174,19 @@ impl App {
                                 editor.preview = None;
                             }
                         }
-                        if ui.button("Reset").clicked() {
+                    });
+                    ui.horizontal_wrapped(|ui| {
+                        if ui
+                            .button("Full frame")
+                            .on_hover_text("Clear crop and restore full size")
+                            .clicked()
+                        {
                             e.reset_crop();
                         }
+                        let [x, y, w, h] = e.crop;
+                        ui.small(format!("{w} × {h} px"))
+                            .on_hover_text(format!("Crop origin   x {x}   y {y}"));
                     });
-                    let [x, y, w, h] = e.crop;
-                    ui.small(format!("{w} × {h} px    ·    x {x}   y {y}"));
                     ui::section(ui, "OUTPUT SIZE");
                     ui.horizontal(|ui| {
                         for i in 0..2 {
@@ -208,7 +215,7 @@ impl App {
                         .changed()
                         && editor.linked
                     {
-                        e.output = [w, h];
+                        e.output = [e.crop[2], e.crop[3]];
                     }
                     ui::section(ui, "TONE");
                     ui.label("Brightness");
@@ -287,6 +294,12 @@ impl App {
                     Color32::from_black_alpha(150),
                 );
             }
+            p.rect_stroke(
+                Rect::from_min_max(a, b).expand(1.5),
+                0.,
+                (1., egui::Color32::from_rgb(14, 30, 56)),
+                egui::StrokeKind::Outside,
+            );
             p.rect_stroke(
                 Rect::from_min_max(a, b),
                 0.,

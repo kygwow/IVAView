@@ -196,13 +196,14 @@ impl App {
                                     if r.lost_focus() {
                                         changed = true;
                                     }
-                                    for (text, index) in [
-                                        ("↑", i.checked_sub(1)),
-                                        ("↓", (i + 1 < n).then_some(i + 1)),
-                                        ("×", Some(i)),
+                                    for (text, index, hint) in [
+                                        ("↑", i.checked_sub(1), "Move favorite up"),
+                                        ("↓", (i + 1 < n).then_some(i + 1), "Move favorite down"),
+                                        ("×", Some(i), "Remove shortcut only"),
                                     ] {
                                         if ui
                                             .add_enabled(index.is_some(), egui::Button::new(text))
+                                            .on_hover_text(hint)
                                             .clicked()
                                         {
                                             action = Some((i, index.unwrap()));
@@ -254,6 +255,8 @@ impl App {
         step: f32,
     ) -> egui::Response {
         let active = p == self.file;
+        let focused = self.nav.grid && self.nav.grid_cursor == Some(number - 1);
+        let failed = matches!(self.nav.thumbs.get(p), Some(None));
         let (rect, response) =
             ui.allocate_exact_size(vec2(step, step * 0.72 + 25.), egui::Sense::click());
         let r = rect.shrink(2.);
@@ -264,7 +267,11 @@ impl App {
             if active {
                 GOLD
             } else if response.hovered() {
-                MUTED
+                tone(
+                    ui,
+                    Color32::from_rgb(53, 77, 107),
+                    Color32::from_rgb(192, 220, 252),
+                )
             } else {
                 tone(
                     ui,
@@ -308,10 +315,14 @@ impl App {
             paint.text(
                 image.center(),
                 Align2::CENTER_CENTER,
-                if self.nav.thumbs.contains_key(p) {
-                    "!"
+                if failed {
+                    p.extension()
+                        .and_then(|s| s.to_str())
+                        .filter(|s| s.len() <= 7)
+                        .unwrap_or("File")
+                        .to_ascii_uppercase()
                 } else {
-                    "…"
+                    "…".to_owned()
                 },
                 egui::FontId::proportional(16.),
                 MUTED,
@@ -322,13 +333,48 @@ impl App {
             Align2::LEFT_CENTER,
             file_title(ui, &format!("{}   {}", number, name(p)), r.width() - 12.),
             egui::FontId::proportional(11.),
-            if active || (response.hovered() == ui.visuals().dark_mode) {
-                Color32::BLACK
+            if active {
+                Color32::from_rgb(14, 30, 56)
             } else {
-                Color32::WHITE
+                tone(ui, Color32::WHITE, Color32::from_rgb(22, 42, 69))
             },
         );
-        response.on_hover_text(name(p))
+        if active {
+            let center = image.left_top() + vec2(9., 9.);
+            paint.circle_filled(center, 7., GOLD);
+            paint.add(egui::Shape::line(
+                vec![
+                    center + vec2(-3., 0.),
+                    center + vec2(-1., 2.),
+                    center + vec2(3., -2.),
+                ],
+                (1.7, Color32::from_rgb(14, 30, 56)),
+            ));
+        }
+        if focused || response.has_focus() {
+            paint.rect_stroke(
+                r.expand(1.),
+                6.,
+                (
+                    2.,
+                    tone(
+                        ui,
+                        Color32::from_rgb(139, 209, 255),
+                        Color32::from_rgb(22, 78, 148),
+                    ),
+                ),
+                egui::StrokeKind::Outside,
+            );
+        }
+        response.widget_info(|| {
+            egui::WidgetInfo::selected(egui::WidgetType::Button, true, active, name(p))
+        });
+        response.on_hover_ui(|ui| {
+            ui.label(name(p));
+            if failed {
+                ui.label("Preview unavailable. Click to open the file.");
+            }
+        })
     }
     pub fn panels(&mut self, ctx: &egui::Context) {
         let size = ctx.screen_rect().size();
@@ -515,7 +561,7 @@ impl App {
                             );
                             ui.add(
                                 egui::Slider::new(&mut self.pref.cache, 16..=512)
-                                    .text("Stack MiB · next file"),
+                                    .text("Stack cache (MiB)"),
                             );
                             section(ui, "RESAMPLING");
                             self.filters(ui);
@@ -572,6 +618,7 @@ impl App {
                         ("Drag", "Pan"),
                         ("F   /   1   /   F11", "Fit · 100% · fullscreen"),
                         ("Tab   /   T", "Inspector · thumbnails"),
+                        ("Ctrl+G", "Folder grid · arrows to move, Enter to open"),
                         (
                             "A   /   R   /   C   /   S",
                             "Auto · full · palette · clipping",
