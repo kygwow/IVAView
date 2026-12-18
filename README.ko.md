@@ -42,6 +42,8 @@ MATLAB이나 Python을 실행하지 않고 **MAT · NPY · NPZ · HDF5 · CSV ·
 
 **Matrix**에서는 셀을 드래그하거나 행·열 번호를 클릭한 뒤 **Ctrl+C**로 수치를 복사합니다. 중첩된 MATLAB 구조체와 셀을 펼쳐 내부 배열을 찾고, 복소수의 진폭·위상·실수부·허수부를 전환할 수 있습니다. 대용량 MAT v7.3과 HDF5 파일에서는 선택한 단면을 필요할 때 읽습니다.
 
+**IVA Analysis**는 이미지 분석을 위한 별도 앱으로, 추후 공개할 예정입니다. IVA View는 독립적으로 사용할 수 있습니다.
+
 <details>
 <summary>간단한 편집과 설정</summary>
 
@@ -77,4 +79,4 @@ Apple Silicon Mac용 빌드 명령은 `bash build.sh`입니다. macOS 지원은 
 
 ## 라이선스
 
-IVA View 자체 코드는 [Apache License 2.0](LICENSE)을 따릅니다. [외부 라이브러리와 코덱](THIRD_PARTY.md)에는 각각의 라이선스가 적용됩니다. 별도 앱인 IVA Analysis는 이 저장소에 포함되지 않습니다.
+IVA View 자체 코드는 [Apache License 2.0](LICENSE)을 따릅니다. [외부 라이브러리와 코덱](THIRD_PARTY.md)에는 각각의 라이선스가 적용됩니다.

@@ -42,6 +42,8 @@ Open **MAT, NPY, NPZ, HDF5, CSV and TSV** files without running MATLAB or Python
 
 In **Matrix**, drag across cells or click a row or column header and press **Ctrl+C** to copy the values. Expand nested MATLAB structs and cells, or switch between amplitude, phase, real and imaginary components of complex arrays. MAT v7.3 and HDF5 readers load the selected plane on demand.
 
+We plan to release **IVA Analysis** separately for image analysis. IVA View runs independently.
+
 <details>
 <summary>Quick edits and settings</summary>
 
@@ -77,4 +79,4 @@ For the experimental Apple Silicon build, run `bash build.sh`.
 
 ## License
 
-IVA View is licensed under the [Apache License 2.0](LICENSE). [Third-party libraries and codecs](THIRD_PARTY.md) retain their respective licenses. The separate IVA Analysis app is outside this repository.
+IVA View is licensed under the [Apache License 2.0](LICENSE). [Third-party libraries and codecs](THIRD_PARTY.md) retain their respective licenses.
