@@ -151,7 +151,17 @@ mod tests {
     fn compares_release_versions() {
         assert!(response("v99.10.0").contains("available"));
         assert!(response("0.0.1").contains("newer"));
-        assert!(response(concat!(env!("CARGO_PKG_VERSION"), "+local")).contains("Up to date"));
+        let current = semver::Version::parse(env!("CARGO_PKG_VERSION")).unwrap();
+        let stable = format!(
+            "{}.{}.{}+local",
+            current.major, current.minor, current.patch
+        );
+        let expected = if current.pre.is_empty() {
+            "Up to date"
+        } else {
+            "available"
+        };
+        assert!(response(&stable).contains(expected));
     }
 
     #[test]

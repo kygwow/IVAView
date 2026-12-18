@@ -12,7 +12,8 @@ contents="$app/Contents"
 mkdir -p "$contents"/{MacOS,Resources,Helpers,PlugIns}
 cp "$out/iva-view" "$contents/Helpers/"
 # Keep text notices out of Helpers, which codesign treats as nested code.
-cp LICENSE THIRD_PARTY.md HDF5-LICENSE.txt "$contents/Resources/"
+cp LICENSE THIRD_PARTY.md HDF5-LICENSE.txt packaging/DISTRIBUTION.txt "$contents/Resources/"
+python3 tools/bundle_notices.py "$target" "$contents/Resources/RUST-NOTICES.txt"
 mkdir -p "$contents/Helpers/Codecs"
 cp "$out/libiva_arrays.dylib" "$out/libiva_mat73.dylib" "$contents/Helpers/Codecs/"
 xcrun clang -O3 -dynamiclib -arch arm64 -mmacosx-version-min=14.0 macos/imageio.c \

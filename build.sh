@@ -14,6 +14,8 @@ ln -s /Applications "$work/payload/Applications"
 disk() {
     local name="IVA-$1-macOS-arm64.dmg"
     hdiutil create -quiet -format UDZO -volname "IVA $1" -srcfolder "$work/payload" "$work/$name"
+    codesign --force --sign "${IVA_SIGN_IDENTITY:--}" "$work/$name"
+    codesign --verify --strict "$work/$name"
     hdiutil verify "$work/$name"
     mv -f "$work/$name" dist/
     (cd dist && shasum -a 256 "$name" > "$name.sha256")

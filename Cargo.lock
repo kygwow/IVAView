@@ -1622,7 +1622,7 @@ dependencies = [
 
 [[package]]
 name = "iva-view"
-version = "0.6.0"
+version = "0.6.0-beta.1"
 dependencies = [
  "bytemuck",
  "directories",

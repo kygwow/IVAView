@@ -1,0 +1,22 @@
+IVA View
+https://github.com/kygwow/IVAView
+
+Original code and icons: Apache License 2.0 (LICENSE).
+See RUST-NOTICES.txt for locked Rust dependencies, their source locations,
+bundled font terms and other notices. HDF5-LICENSE.txt covers HDF5.
+The unmodified option-ext crate is offered under MPL 2.0 at the source
+address in RUST-NOTICES.txt.
+
+On Windows, keep the Codecs directory together with the app. See
+Codecs/THIRD-PARTY.txt and Codecs/Notices for the native libraries.
+LibRaw, libheif, libde265, GLib, Pango, FriBidi, librsvg and Cairo are
+provided under the applicable LGPL terms. The shared libraries can be
+replaced with compatible builds. Modification for personal use and reverse
+engineering for debugging those modifications are permitted. Source code,
+patches and build recipes are in the Windows codec source archive alongside
+the binaries at https://github.com/kygwow/IVAView/releases.
+This software is based in part on the work of the Independent JPEG Group.
+This product includes software developed by the FreeType Project.
+See https://www.freetype.org/.
+
+These components retain their own licenses. No warranty is provided.

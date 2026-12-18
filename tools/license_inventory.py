@@ -8,7 +8,7 @@ import subprocess
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def inventory(target):
+def inventory(target, include_folder=False):
     data = subprocess.check_output(
         ["cargo", "metadata", "--format-version", "1", "--locked", "--filter-platform", target],
         cwd=ROOT,
@@ -33,8 +33,9 @@ def inventory(target):
         declared = package["license_file"]
         if declared and (folder / declared).is_file():
             files.add(declared)
-        yield (package["name"], package["version"], package["license"] or "",
+        row = (package["name"], package["version"], package["license"] or "",
                package["repository"] or "", " | ".join(sorted(files)))
+        yield (*row, folder) if include_folder else row
 
 
 def main():
