@@ -1,0 +1,22 @@
+#!/bin/bash
+set -euo pipefail
+cd "$(dirname "$0")"
+[[ $(uname -sm) == "Darwin arm64" ]] || { echo "Run on Apple Silicon"; exit 1; }
+export CMAKE_POLICY_VERSION_MINIMUM=3.5
+export MACOSX_DEPLOYMENT_TARGET=14.0
+mkdir -p dist
+work=$(mktemp -d "$PWD/dist/build.XXXXXXXX")
+export IVA_STAGE="$work"
+bash macos/build.sh
+mkdir "$work/payload"
+mv "$work/IVA View.app" "$work/payload/"
+ln -s /Applications "$work/payload/Applications"
+disk() {
+    local name="IVA-$1-macOS-arm64.dmg"
+    hdiutil create -quiet -format UDZO -volname "IVA $1" -srcfolder "$work/payload" "$work/$name"
+    hdiutil verify "$work/$name"
+    mv -f "$work/$name" dist/
+    (cd dist && shasum -a 256 "$name" > "$name.sha256")
+}
+disk View
+echo "View disk image ready in dist/"

@@ -1,0 +1,561 @@
+use super::*;
+use crate::view::FILTERS;
+use egui::{Align2, Color32 as Color, Frame as Panel, Key, RichText as Text, Sense, Slider};
+pub const GOLD: Color = Color::from_rgb(255, 204, 83);
+pub const MUTED: Color = Color::from_rgb(155, 175, 203);
+pub fn tone(ui: &egui::Ui, dark: Color, light: Color) -> Color {
+    if ui.visuals().dark_mode {
+        dark
+    } else {
+        light
+    }
+}
+pub fn accent(ui: &egui::Ui) -> Color {
+    tone(ui, GOLD, Color::from_rgb(128, 76, 0))
+}
+pub fn muted(ui: &egui::Ui) -> Color {
+    tone(ui, MUTED, Color::from_rgb(67, 91, 121))
+}
+pub fn card(ctx: &egui::Context) -> Panel {
+    let dark = ctx.theme() == egui::Theme::Dark;
+    Panel::new()
+        .fill(if dark {
+            Color::from_rgba_unmultiplied(23, 32, 48, 249)
+        } else {
+            Color::from_rgba_unmultiplied(249, 251, 255, 252)
+        })
+        .stroke((
+            1.,
+            if dark {
+                Color::from_rgb(48, 62, 82)
+            } else {
+                Color::from_rgb(183, 201, 221)
+            },
+        ))
+        .corner_radius(12)
+        .inner_margin(18)
+}
+pub fn section(ui: &mut egui::Ui, name: &str) {
+    ui.add_space(8.);
+    ui.label(Text::new(name).color(muted(ui)).size(11.).strong());
+    ui.add_space(3.);
+}
+impl App {
+    pub fn choose(&mut self) {
+        if let Some(p) = rfd::FileDialog::new()
+            .add_filter(
+                "Images and arrays",
+                &crate::mat::extensions().collect::<Vec<_>>(),
+            )
+            .pick_file()
+        {
+            self.open(p);
+        }
+    }
+    pub fn show_stack(&mut self) {
+        if self.count > 1 {
+            self.tools.stack_until = Some(Instant::now() + Duration::from_millis(2500));
+        }
+    }
+    pub fn toggle_play(&mut self) {
+        if self.count > 1 {
+            self.playing ^= true;
+            self.next = Instant::now() + self.frame_interval();
+            self.show_stack();
+        }
+    }
+    pub fn seek(&mut self, page: usize) {
+        if self.count > 1 {
+            self.playing = false;
+            self.show_stack();
+            self.goto(page.min(self.count - 1));
+        }
+    }
+    pub fn step(&mut self, d: isize) {
+        self.seek(self.page.saturating_add_signed(d));
+    }
+    fn settings(&mut self, ui: &mut egui::Ui, f: &Arc<Frame>) {
+        ui.set_width(258.);
+        ui.horizontal(|ui| {
+            ui.label(Text::new("Display").strong().size(19.));
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                if ui.small_button("Close  ·  Tab").clicked() {
+                    self.inspector = false;
+                }
+            });
+        });
+        ui.label(Text::new(format!("{} × {}    /    {}", f.w, f.h, f.label())).color(muted(ui)));
+        if self.mat.is_some() {
+            if ui.button("Array workspace   ·   M").clicked() {
+                self.toggle_workspace();
+            }
+        }
+        self.scientific_controls(ui);
+        self.histogram(ui, f);
+        if self.mat.is_some() {
+            workspace::scale_strip(ui, &self.view);
+        }
+        section(ui, "INTENSITY");
+        let v = &mut self.view;
+        let old = v.range;
+        let min = old[0].min(f.bounds[0]);
+        let max = old[1].max(f.bounds[1]);
+        let speed = (max - min) / 500.;
+        ui.spacing_mut().slider_width = 132.;
+        for (i, label) in ["Low", "High"].into_iter().enumerate() {
+            let slider = Slider::new(&mut v.range[i], min..=max)
+                .clamping(if self.mat.is_some() {
+                    egui::SliderClamping::Never
+                } else {
+                    egui::SliderClamping::Always
+                })
+                .drag_value_speed(speed.into())
+                .text(label);
+            ui.add(
+                if matches!(f.data, data::Pixels::Float(_) | data::Pixels::Linear(_)) {
+                    slider
+                } else {
+                    slider.integer()
+                },
+            );
+        }
+        if v.range[0] >= v.range[1] || !v.range.iter().all(|x| x.is_finite()) {
+            v.range = old
+        }
+        ui.horizontal(|ui| {
+            if ui.button(" Auto ").clicked() {
+                v.range = f.auto
+            }
+            if ui.button(" Full ").clicked() {
+                v.range = f.bounds
+            }
+            if ui.checkbox(&mut v.lock, "Lock range").changed() {
+                self.tools.auto = false;
+            }
+        });
+        if v.range != old {
+            self.tools.auto = false;
+        }
+        if ui
+            .checkbox(&mut self.tools.auto, "Auto on change")
+            .changed()
+        {
+            v.lock = false;
+            if self.tools.auto {
+                v.range = f.auto
+            }
+        }
+        ui.checkbox(&mut v.clipping, "Highlight clipping");
+        ui.add_space(6.);
+        ui.add(Slider::new(&mut v.gamma, 0.1..=4.).text("Gamma"));
+        section(ui, "COLOR");
+        ui.horizontal_wrapped(|ui| {
+            for (i, name) in ["Gray", "Invert", "Heat", "Mint", "Ocean"]
+                .iter()
+                .enumerate()
+            {
+                ui.selectable_value(&mut v.palette, i, *name);
+            }
+        });
+        section(ui, "RESAMPLING");
+        self.filters(ui);
+        if self.count > 1 {
+            section(ui, "STACK");
+            if f.delay > 0 {
+                ui.checkbox(&mut self.sci.timing, "Use animation timing");
+            }
+            ui.add(Slider::new(&mut self.fps, 1.0..=60.0).integer().text("fps"));
+        }
+        ui.add_space(10.);
+        ui.separator();
+        ui.collapsing("Metadata", |ui| {
+            ui.label(self.file.to_string_lossy());
+            ui.label(format!(
+                "{} × {}  ·  {}  ·  {}/{}",
+                f.w,
+                f.h,
+                f.label(),
+                self.shown + 1,
+                self.count
+            ));
+            for (key, value) in &f.tags {
+                ui.label(format!("{key}   {value}"));
+            }
+        });
+        if ui.button("Reset display").clicked() {
+            self.tools.auto = false;
+            self.view = View {
+                range: f.auto,
+                ..Default::default()
+            };
+        }
+    }
+    pub fn ui(&mut self, ctx: &egui::Context, win: &Window) {
+        let size = win.inner_size();
+        let sz = vec2(size.width as f32, size.height as f32);
+        let dpi = ctx.pixels_per_point();
+        let key = |k| ctx.input(|i| i.key_pressed(k));
+        if key(Key::O) && ctx.input(|i| i.modifiers.command) {
+            self.choose();
+        }
+        if key(Key::Comma) && ctx.input(|i| i.modifiers.command) {
+            self.tools.settings ^= true;
+            if !self.tools.settings {
+                self.save()
+            }
+        }
+        if key(Key::F1) {
+            self.tools.help ^= true
+        }
+        if !ctx.input(|i| i.key_down(Key::V)) {
+            self.tools.hold = false;
+        }
+        if key(Key::Escape) {
+            self.tools.point = None;
+            if let Some(m) = &mut self.mat {
+                m.range = None;
+            }
+            self.inspector = false;
+            self.playing = false;
+            self.tools.slides = None;
+            self.tools.menu = false;
+            self.tools.help = false;
+            self.tools.show = false;
+            if self.tools.settings {
+                self.tools.settings = false;
+                self.save()
+            }
+        }
+        self.panels(ctx);
+        if self.tools.settings || self.tools.help {
+            if let Some(f) = &self.frame {
+                self.view.filter = self.pref.filters[(self.view.scale(f, sz) >= 1.) as usize];
+            }
+            return;
+        }
+        if self.mat.is_some() {
+            self.workspace(ctx);
+            if self.frame.is_none() {
+                if !self.nav.files.is_empty() && !ctx.wants_keyboard_input() {
+                    self.mapped_keys(ctx);
+                }
+                return;
+            }
+        }
+        if self.frame.is_none() && !self.nav.files.is_empty() {
+            self.mapped_keys(ctx);
+        }
+        let Some(f) = self.frame.clone() else {
+            if !self.file.as_os_str().is_empty() && self.error.is_empty() {
+                return;
+            }
+            egui::Area::new("welcome".into())
+                .anchor(Align2::CENTER_CENTER, Vec2::ZERO)
+                .show(ctx, |ui| {
+                    card(ctx).inner_margin(32).show(ui, |ui| {
+                        ui.set_width(342.);
+                        ui.horizontal(|ui| {
+                            ui.label(Text::new("IVA").size(30.).strong().color(accent(ui)));
+                            ui.label(Text::new("View").size(30.).strong());
+                        });
+                        ui.add_space(14.);
+                        ui.label(Text::new("Drop an image or TIFF stack here").size(18.));
+                        ui.label(
+                            Text::new("TIFF   /   MAT   /   RAW   /   PNG   /   JPEG   /   GIF")
+                                .color(muted(ui)),
+                        );
+                        ui.add_space(18.);
+                        if ui
+                            .add(
+                                egui::Button::new(
+                                    Text::new("Open image")
+                                        .strong()
+                                        .color(Color::from_rgb(14, 30, 56)),
+                                )
+                                .fill(GOLD)
+                                .min_size(vec2(132., 34.)),
+                            )
+                            .clicked()
+                        {
+                            self.choose();
+                        }
+                        ui.horizontal(|ui| {
+                            if ui.button("Open folder…").clicked() {
+                                self.pick_folder()
+                            }
+                            if ui.button("Settings…").clicked() {
+                                self.tools.settings = true
+                            }
+                        });
+                        if !self.error.is_empty() {
+                            ui.colored_label(accent(ui), &self.error);
+                        }
+                    });
+                });
+            return;
+        };
+        if !ctx.wants_keyboard_input() && !self.tools.menu && !ctx.memory(|m| m.any_popup_open()) {
+            self.keys(ctx, &f, sz);
+        }
+        if self.tools.menu {
+            egui::Window::new("Commands")
+                .frame(card(ctx).inner_margin(10))
+                .resizable(false)
+                .default_width(202.)
+                .collapsible(false)
+                .show(ctx, |ui| self.menu(ui, ctx, &f, sz));
+        }
+        let pointer = ctx.pointer_hover_pos();
+        let bottom = if (self.nav.strip || self.nav.pinned) && !self.nav.files.is_empty() {
+            self.pref.thumb * 0.72 + 63.
+        } else {
+            0.
+        };
+        let transport = self.count > 1
+            && (self.mat.as_ref().is_some_and(|m| m.panel_view())
+                || self.inspector
+                || self.pref.pin_stack
+                || self.tools.stack_until.is_some()
+                || self.tools.seeking
+                || self.playing
+                || bottom > 0.
+                || pointer.is_some_and(|p| p.y > sz.y / dpi - 88.));
+        egui::CentralPanel::default()
+            .frame(Panel::NONE)
+            .show(ctx, |ui| {
+                if self.mat.as_ref().is_some_and(|m| m.panel_view()) {
+                    self.matrix_view(ui, &f, bottom + if transport { 66. } else { 0. });
+                    return;
+                }
+                let response = ui.allocate_rect(ui.max_rect(), Sense::click_and_drag());
+                if response.clicked() && !response.double_clicked() {
+                    if let Some(p) = response.interact_pointer_pos() {
+                        let [x, y, s, ..] = self.view.params(&f, sz);
+                        if let Some(m) = &mut self.mat {
+                            m.range = None;
+                        }
+                        self.tools.point =
+                            self.view.source(&f, (p.to_vec2() * dpi - vec2(x, y)) / s);
+                    }
+                }
+                if response.double_clicked() {
+                    self.tools.point = None;
+                }
+                self.point_overlay(ui, &f, sz, dpi, bottom + if transport { 66. } else { 0. });
+                if response.dragged_by(egui::PointerButton::Primary) {
+                    self.view.pan += response.drag_delta() * dpi;
+                }
+                if response.double_clicked() {
+                    self.mapped_click(1, &f, sz);
+                }
+                if response.middle_clicked() {
+                    self.mapped_click(0, &f, sz);
+                }
+                if response.hovered() {
+                    let (wheel, ctrl, pinch) = ctx.input(|i| {
+                        (
+                            i.raw_scroll_delta.y,
+                            i.modifiers.command || i.modifiers.ctrl,
+                            i.events
+                                .iter()
+                                .filter_map(|e| {
+                                    if let egui::Event::Zoom(z) = e {
+                                        Some(*z)
+                                    } else {
+                                        None
+                                    }
+                                })
+                                .product::<f32>(),
+                        )
+                    });
+                    let anchor = pointer
+                        .map(|p| p.to_vec2() * dpi - sz * 0.5)
+                        .unwrap_or_default();
+                    if wheel != 0. {
+                        let index = if ctrl {
+                            input::CTRL_WHEEL
+                        } else {
+                            input::WHEEL
+                        };
+                        let continuous = ctx.input(|i| {
+                            i.events.iter().any(|e| {
+                                matches!(
+                                    e,
+                                    egui::Event::MouseWheel {
+                                        unit: egui::MouseWheelUnit::Point,
+                                        ..
+                                    }
+                                )
+                            })
+                        });
+                        if self.wheel_ready(index, wheel, continuous) {
+                            self.handle_pair(
+                                index,
+                                if wheel > 0. { -1 } else { 1 },
+                                anchor,
+                                (wheel.abs() * 0.005).min(1.),
+                            );
+                        }
+                    } else if pinch != 1. {
+                        self.view.magnify(pinch, anchor);
+                    }
+                }
+                response.context_menu(|ui| self.menu(ui, ctx, &f, sz));
+            });
+        if self.inspector {
+            egui::Area::new("display".into())
+                .order(egui::Order::Foreground)
+                .anchor(Align2::RIGHT_TOP, vec2(-14., 14.))
+                .show(ctx, |ui| {
+                    card(ctx).show(ui, |ui| {
+                        ui.spacing_mut().scroll = egui::style::ScrollStyle::solid();
+                        egui::ScrollArea::vertical()
+                            .max_height(
+                                (sz.y / dpi - bottom - if transport { 122. } else { 70. }).max(78.),
+                            )
+                            .show(ui, |ui| self.settings(ui, &f));
+                    });
+                });
+        }
+        if transport {
+            egui::Area::new("transport".into())
+                .order(egui::Order::Foreground)
+                .anchor(Align2::CENTER_BOTTOM, vec2(0., -bottom - 10.))
+                .show(ctx, |ui| {
+                    card(ctx).inner_margin(10).show(ui, |ui| {
+                        let width = sz.x / dpi;
+                        ui.set_max_width((width - 44.).max(160.));
+                        ui.horizontal_wrapped(|ui| {
+                            ui.spacing_mut().item_spacing.x = 6.;
+                            if width > 520. {
+                                ui.label(Text::new("STACK").strong().size(11.).color(muted(ui)));
+                            }
+                            if ui
+                                .add_enabled(self.page > 0, egui::Button::new("Prev"))
+                                .on_hover_text("Previous frame")
+                                .clicked()
+                            {
+                                self.step(-1);
+                            }
+                            if ui
+                                .add_sized(
+                                    [52., 24.],
+                                    egui::Button::new(if self.playing { "Pause" } else { "Play" }),
+                                )
+                                .on_hover_text("Space")
+                                .clicked()
+                            {
+                                self.toggle_play();
+                            }
+                            if ui
+                                .add_enabled(self.page + 1 < self.count, egui::Button::new("Next"))
+                                .on_hover_text("Next frame")
+                                .clicked()
+                            {
+                                self.step(1);
+                            }
+                            let mut page = self.page + 1;
+                            ui.spacing_mut().slider_width = (width - 410.).clamp(72., 320.);
+                            let slider =
+                                ui.add(Slider::new(&mut page, 1..=self.count).show_value(false));
+                            let number = ui
+                                .add(
+                                    egui::DragValue::new(&mut page)
+                                        .range(1..=self.count)
+                                        .update_while_editing(false),
+                                )
+                                .on_hover_text("Click to enter a frame number");
+                            let seeking =
+                                slider.dragged() || number.dragged() || number.has_focus();
+                            if seeking {
+                                self.playing = false;
+                            }
+                            if slider.changed() || number.changed() {
+                                self.seek(page - 1);
+                            }
+                            if seeking || self.tools.seeking {
+                                self.show_stack();
+                            }
+                            self.tools.seeking = seeking;
+                            ui.label(Text::new(format!("/ {}", self.count)).color(accent(ui)));
+                            if ui
+                                .selectable_label(self.pref.pin_stack, "Pin")
+                                .on_hover_text("Keep the stack bar visible")
+                                .clicked()
+                            {
+                                self.pref.pin_stack ^= true;
+                                self.show_stack();
+                                self.save();
+                            }
+                        });
+                    });
+                });
+        }
+        let scale = self.view.scale(&f, sz);
+        self.view.filter = self.pref.filters[(scale >= 1.) as usize];
+        if (self.inspector && !self.mat.as_ref().is_some_and(|m| m.panel_view()))
+            || !self.error.is_empty()
+        {
+            let info = format!(
+                "{:.0}%    {}",
+                scale * 100.,
+                if scale == 1. {
+                    "Original pixels"
+                } else {
+                    FILTERS[self.view.filter]
+                }
+            );
+            let mut pixel = None;
+            if let Some(p) = pointer {
+                let [x, y, s, ..] = self.view.params(&f, sz);
+                let q = (p.to_vec2() * dpi - vec2(x, y)) / s;
+                if let Some(i) = self.view.source(&f, q) {
+                    let (x, y) = (i % f.w as usize, i / f.w as usize);
+                    let rgb = f.sample(i);
+                    pixel = Some(format!(
+                        "({x}, {y})   {}",
+                        if matches!(
+                            f.data,
+                            data::Pixels::Color(_)
+                                | data::Pixels::Wide(_)
+                                | data::Pixels::Linear(_)
+                        ) {
+                            format!("{rgb:?}")
+                        } else {
+                            self.mat
+                                .as_ref()
+                                .and_then(|m| m.exact(self.shown, i))
+                                .unwrap_or_else(|| rgb[0].to_string())
+                        }
+                    ));
+                }
+            }
+            let screen = ctx.screen_rect().width();
+            let left = if self.nav.tree || self.nav.tree_pin {
+                self.pref.beside_tree(screen)
+            } else {
+                12.
+            };
+            let available = screen - left - if self.inspector { 338. } else { 36. };
+            if available < 70. && self.error.is_empty() {
+                return;
+            }
+            egui::Area::new("status".into())
+                .anchor(Align2::LEFT_TOP, vec2(left, 12.))
+                .interactable(false)
+                .show(ctx, |ui| {
+                    card(ctx).inner_margin(8).show(ui, |ui| {
+                        ui.set_max_width(available.max(70.));
+                        if self.error.is_empty() {
+                            ui.add(egui::Label::new(Text::new(info).color(accent(ui))).truncate());
+                            if let Some(pixel) = pixel {
+                                ui.add(egui::Label::new(pixel).truncate());
+                            }
+                        } else {
+                            ui.colored_label(accent(ui), &self.error);
+                        }
+                    });
+                });
+        }
+    }
+}

@@ -1,0 +1,16 @@
+/target/
+*.log
+/IVAView.exe
+/IVAThumb.dll
+/Codecs/
+/dist/
+**/__pycache__/
+*.pyc
+.DS_Store
+.vscode/
+.idea/
+.env
+.env.*
+*.pfx
+*.pem
+*.key

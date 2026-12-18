@@ -1,0 +1,58 @@
+# IVA View · working with arrays and images
+
+## One slice, four views
+
+Open [spiral.mat](examples/spiral.mat) in the desktop app. The sample contains a synthetic 16-bit signal, a normalized intensity profile, two rows of coordinates and a nested metadata structure. It contains no measured data. Press **M** to show the array workspace.
+
+| View | Example | Controls |
+| --- | --- | --- |
+| Image | Select `intensity` and move through the five planes. | Set the row and column dimensions under Permute. Choose Z and any higher indices, then press Tab to change the visible range. |
+| Matrix | Stay on the same plane to read its integer samples. | Drag across cells or click a row or column index. Ctrl+C copies tab-separated values with no headers. |
+| Line | Select `profile` or open [profile.csv](examples/profile.csv). | Choose rows or columns as series. Use an index for X or choose an explicit X series. |
+| Scatter | Select `na_design`. | The two rows contain 121 pairs of coordinates. Enable equal axes to keep distances comparable. |
+
+The CSV contains the normalized profile of row 97 (MATLAB indexing) of the first synthetic plane. Multiplying by 60,000 and rounding reproduces that row of `intensity`. The point cloud is a separate synthetic example.
+
+By default, a plane with either dimension at most eight elements opens in Matrix. Change the threshold or disable automatic switching in **Settings → Arrays**. Choosing a view explicitly keeps it selected while moving between variables in the file.
+
+MATLAB dimension labels start at 1. Y selects rows and X selects columns. For example, choosing Y=3, X=2, Z=1 corresponds to `permute(A,[3 2 1])`. Pixel coordinates in the inspector start at 0. Complex arrays support amplitude, phase in radians, real and imaginary components.
+
+## Data readers
+
+| File family | Scope |
+| --- | --- |
+| MATLAB Level 5 | Compressed and uncompressed numeric arrays, logicals, nested structs and cells. Includes signed and unsigned integers, single and double precision. |
+| MATLAB v7.3 | HDF5-backed arrays with MATLAB dimension order. Requests one plane at a time. No MATLAB runtime. |
+| HDF5 | Numeric datasets in groups. The `.hdf` suffix is accepted for HDF5 files only. |
+| NumPy | NPY and stored or deflated NPZ. C and Fortran order, both byte orders. No Python object or pickle loading. Each decompressed array is limited to 512 MiB. |
+| CSV and TSV | Rectangular UTF-8 numeric tables, optional header. Empty fields and NA represent missing values. Input and decoded numeric data are each limited to 512 MiB. |
+
+MAT v4, MATLAB sparse matrices and external links are unsupported. Plots can subsample series longer than 16,384 points. Check Matrix before interpreting narrow peaks.
+
+## Image navigation
+
+Move to the left edge for folders and the bottom edge for thumbnails. Right-click to choose a resampling kernel, change display settings or configure shortcuts.
+
+| Default control | Action |
+| --- | --- |
+| Tab | Toggle histogram, range controls and metadata |
+| A | Auto-range the current plane |
+| Left / Right | Previous / next file |
+| Wheel | Zoom a single image or step through stack frames |
+| Ctrl + wheel or pinch | Zoom around the pointer |
+| Drag / double-click | Pan / toggle full screen |
+| F / 1 | Fit / native pixel scale |
+
+Common formats include PNG, JPEG, BMP, ICO and TIFF. Compatible OME-TIFF stacks expose Z, C and T axes and channel compositing. The viewer also reads ImageJ stacks and floating-point TIFFs.
+
+Windows builds include optional decoders for GIF, WebP, APNG, SVG, HEIC, AVIF, JPEG XL, camera RAW, PSD and EXR. RAW displays a developed image and PSD displays a merged composite. On macOS, several formats depend on system ImageIO support. Rendered colors are for inspection. Check the source data for quantitative results.
+
+## Windows integration
+
+Move the application to its final folder before registering file types. In **Settings → File types**, register the desired extensions, then select the default application in Windows. Registration alone does not override user defaults. Unregister the optional Explorer thumbnail provider before moving the files.
+
+## Diagnostics and updates
+
+In **Settings → About**, use **Open local logs** to inspect recent sessions or disable **Record local logs on next launch**. Folder navigation records session-specific identifiers and directory depth. Diagnostic messages can still contain sensitive details. Check logs and screenshots before sharing them. The viewer does not submit reports automatically.
+
+**View releases on GitHub** opens the release page in your browser when you click it. There is no background update service. Check that a download comes from the project and verify its checksum before replacing a build.

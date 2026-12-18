@@ -1,0 +1,60 @@
+# Building IVA View
+
+The repository root is the Rust workspace. It contains the viewer, the shared image reader in `core/`, and two independently loaded data readers in `arrays/` and `mat73/`. You do not need a separate repository, a MATLAB runtime or a Python environment for the viewer.
+
+## Windows x64
+
+Use PowerShell 7.2 or newer, the x64 MSVC Rust stable toolchain, Visual Studio Build Tools with Desktop development with C++, Windows SDK, CMake and Ninja. Use an ordinary user account.
+
+```powershell
+./build.ps1
+./IVAView.exe ./docs/examples/spiral.mat
+```
+
+The build uses Cargo.lock and downloads the native decoder inputs listed in [codec-deps.ps1](../native/windows/codec-deps.ps1). Downloads are checked against pinned SHA-256 values. A clean build compiles native libraries as well as Rust and can take several minutes. Keep the following together when testing locally.
+
+```text
+IVAView.exe
+IVAThumb.dll
+Codecs/
+```
+
+The DLL beside the executable supports optional Explorer TIFF thumbnails. The viewer loads format-specific DLLs from its own Codecs directory. Building only the Rust executable does not install these helpers.
+
+## Apple Silicon · experimental
+
+Use a native arm64 terminal on macOS 14 or newer with Xcode Command Line Tools, CMake, Python 3 for build checks, and stable Rust for aarch64-apple-darwin.
+
+```bash
+bash build.sh
+(cd dist && shasum -a 256 -c IVA-View-macOS-arm64.dmg.sha256)
+```
+
+The target is a locally signed disk image. Developer ID signing and notarization are not configured. Verify Finder opening, Quick Look, Metal rendering, display scaling and trackpad navigation on a Mac before considering distribution.
+
+## Reproduce the checks
+
+```powershell
+cargo test --release --locked -p iva-view -p iva-core
+```
+
+Some integration tests skip their data-dependent checks when fixture directories are unset. To exercise these tests on Windows, first run the full build above. Install [uv](https://docs.astral.sh/uv/) for synthetic fixture generation only, then run the following from the root.
+
+```powershell
+uv run --script tools/fixtures/generate.py
+$env:IVA_FIXTURES = (Resolve-Path target/fixtures).Path
+$env:IVA_MAT_FIXTURES = (Resolve-Path target/mat-fixtures).Path
+$env:IVA_ARRAY_FIXTURES = $env:IVA_MAT_FIXTURES
+cargo test --release --locked -p iva-view -p iva-core
+./tools/verify-codecs.ps1
+./native/windows/tests/thumbnail.cmd
+```
+
+The last two commands require a Windows desktop. They open generated images, check which codec DLLs are loaded and test thumbnail rendering. They do not require registering a thumbnail provider.
+
+## Before a release
+
+- Build from a clean tagged checkout. Check the license, complete third-party notices and corresponding source obligations for the specific package. See [third-party components](../THIRD_PARTY.md).
+- Test the final package on a machine without the development environment. Open the bundled examples and representative stacks. Verify file associations and unregistering the Explorer extension.
+- Record the exact version, supported platforms, limitations and changes. Sign executables and publish checksums beside the release assets.
+- Never include user logs, settings, credentials, local build paths or real research datasets in a package or bug report.

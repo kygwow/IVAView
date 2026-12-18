@@ -1,0 +1,26 @@
+# Optional image decoders
+
+See Codecs/Notices for license texts, version metadata and the source and
+build instructions in codec-sources.txt. No changes were made to the
+libde265 or libheif sources. These shared libraries can be replaced with
+compatible builds. Sources for the prebuilt DLLs, patches and toolchain:
+https://github.com/libvips/build-win64-mxe/tree/v8.19.0
+
+WebP: libwebp, libwebpdemux, libsharpyuv.
+HEIC and AVIF: libheif, libde265 and libaom.
+JPEG XL: libjxl, libjxl_cms, brotli, highway, Little CMS and LLVM runtimes.
+SVG: librsvg, Cairo, Pango, HarfBuzz, FreeType, Fontconfig, FriBidi,
+GLib/GIO/GObject/GModule, pixman, libffi, libxml2, expat, libpng and zlib-ng.
+Cairo and GLib are used under the LGPL. This product includes software
+developed by the FreeType Project (https://www.freetype.org/).
+
+Camera RAW uses the replaceable LibRaw 0.22.3 DLL under LGPL 2.1 and
+mozjpeg (0826579) from the above vips build.
+This software is based in part on the work of the Independent JPEG Group.
+https://github.com/LibRaw/LibRaw/tree/0.22.3
+https://github.com/mozilla/mozjpeg/tree/0826579
+
+The PSD and APNG readers use zlib 1.4 (Notices/zlib.txt). IVAExr includes OpenEXR 3.5.5, Imath 3.2.3,
+libdeflate, OpenJPH and zstd. License texts are in Codecs/Notices.
+https://github.com/AcademySoftwareFoundation/openexr/tree/v3.5.5
+https://github.com/AcademySoftwareFoundation/Imath/tree/v3.2.3
