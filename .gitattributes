@@ -2,4 +2,5 @@
 *.cmd text eol=crlf
 *.png binary
 *.mat binary
+*.tif binary
 native/windows/codec-notices/** -text

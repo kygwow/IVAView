@@ -627,3 +627,26 @@ fn mat_auto_view_preferences() {
     m.adapt_view((10, 10), q.array_view);
     assert!(m.matrix);
 }
+
+#[test]
+fn orbit_rgb_depth_and_time_match_source_samples() {
+    let path =
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("docs/examples/orbit-rgb.ome.tif");
+    let mut stack = Stack::open(&path).unwrap();
+    let axes = stack.layout.clone().unwrap();
+    assert_eq!((axes.z, axes.c, axes.t, stack.count), (7, 1, 6, 42));
+    // Reference samples are read independently from the TZYXS array with tifffile.
+    for (z, t, x, y, expected) in [
+        (0, 0, 196, 257, [61513., 2747., 17057.]),
+        (1, 0, 115, 189, [64575., 13672., 4953.]),
+        (0, 1, 102, 188, [62889., 15512., 2818.]),
+        (6, 5, 81, 224, [61391., 5972., 3314.]),
+    ] {
+        let i = axes.index([z, 0, t]);
+        assert_eq!(axes.coords(i), [z, 0, t]);
+        let f = stack.get(i).unwrap();
+        assert_eq!((f.w, f.h), (320, 320));
+        assert_eq!(f.label(), "RGB 16");
+        assert_eq!(f.sample(y * 320 + x), expected);
+    }
+}

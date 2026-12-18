@@ -1,4 +1,4 @@
-//! Single-file scalar OME and ImageJ stacks. Logical index is always T,Z,C (C fastest).
+//! Single-file scalar and packed RGB OME stacks, plus scalar ImageJ stacks. Logical index is always T,Z,C (C fastest).
 use super::*;
 use std::io::{Read, Seek, SeekFrom};
 use tiff::tags::Tag;
@@ -61,7 +61,10 @@ impl Layout {
         })
     }
     pub fn parse(desc: &str, w: u32, h: u32) -> Option<Self> {
-        if desc.starts_with("ImageJ=") {
+        Self::parse_samples(desc, w, h, 1)
+    }
+    pub(crate) fn parse_samples(desc: &str, w: u32, h: u32, samples: usize) -> Option<Self> {
+        if samples == 1 && desc.starts_with("ImageJ=") {
             let field = |k: &str| {
                 desc.lines()
                     .filter_map(|s| s.split_once('='))
@@ -92,13 +95,35 @@ impl Layout {
         if size("SizeX")? != w as usize || size("SizeY")? != h as usize {
             return None;
         }
-        let mut l = Self::new(size("SizeZ")?, size("SizeC")?, size("SizeT")?, "OME")?;
+        // OME SizeC includes the three interleaved samples of one RGB plane.
+        // The page map must count that plane once, not as three TIFF pages.
+        let size_c = size("SizeC")?;
+        let (channels, kind) = match samples {
+            1 => (size_c, "OME"),
+            3 if size_c == 3
+                && pixels
+                    .children()
+                    .filter(|n| n.has_tag_name("Channel"))
+                    .count()
+                    == 1 =>
+            {
+                (1, "OME RGB")
+            }
+            _ => return None,
+        };
+        let mut l = Self::new(size("SizeZ")?, channels, size("SizeT")?, kind)?;
         for (i, node) in pixels
             .children()
             .filter(|n| n.has_tag_name("Channel"))
             .enumerate()
         {
-            if node.attribute("SamplesPerPixel").unwrap_or("1") != "1" {
+            if node
+                .attribute("SamplesPerPixel")
+                .unwrap_or("1")
+                .parse::<usize>()
+                .ok()?
+                != samples
+            {
                 return None;
             }
             let ch = l.channels.get_mut(i)?;

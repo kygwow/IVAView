@@ -12,6 +12,7 @@ use iva_core as data;
 mod associations;
 mod gpu;
 mod input;
+mod loading;
 mod mat;
 mod matrix;
 mod panels;
@@ -152,6 +153,7 @@ impl App {
             self.view.palette = old.old_palette;
         }
         self.sci = Default::default();
+        self.tools.loading.begin(Instant::now());
         diagnostics::path("open image", &path);
         self.file = path.clone();
         self.page = 0;
@@ -270,6 +272,9 @@ impl App {
         } else {
             b.fill(0x0c0f15)
         }
+        self.tools
+            .loading
+            .cpu(&mut b, size.width as usize, size.height as usize);
         b.present().map_err(|e| e.to_string())?;
         Ok(())
     }
@@ -359,7 +364,10 @@ impl App {
         let mut input = state.take_egui_input(&win);
         let ctx = state.egui_ctx().clone();
         self.handle_tab(&mut input, &ctx);
-        let output = ctx.run(input, |ctx| self.ui(ctx, &win));
+        let output = ctx.run(input, |ctx| {
+            self.ui(ctx, &win);
+            self.tools.loading.overlay(ctx);
+        });
         self.gui
             .as_mut()
             .unwrap()
@@ -687,13 +695,17 @@ impl ApplicationHandler<Msg> for App {
                 self.view.palette = 4;
                 if let Some(s) = sel {
                     self.switch_array(s)
-                } else if self.gpu.is_none() {
-                    self.launch_gpu();
+                } else {
+                    self.tools.loading.finish();
+                    if self.gpu.is_none() {
+                        self.launch_gpu();
+                    }
                 }
             }
             Msg::Frame(id, i, ticket, f, plane)
                 if id == self.generation && i == self.page && ticket == self.sci.ticket =>
             {
+                self.tools.loading.finish();
                 let first = self.frame.is_none();
                 if let Some(m) = &mut self.mat {
                     if m.reset {
@@ -774,6 +786,7 @@ impl ApplicationHandler<Msg> for App {
                 if !self.args.is_empty() {
                     panic!("{e}")
                 }
+                self.tools.loading.finish();
                 diagnostics::event(format_args!("decode error {e}"));
                 self.error = e;
                 self.playing = false;
@@ -801,6 +814,11 @@ impl ApplicationHandler<Msg> for App {
             {
                 if std::env::var("IVA_PANEL").as_deref() == Ok("mat-range") {
                     self.test_grid();
+                }
+                if std::env::var("IVA_PANEL").as_deref() == Ok("loading") {
+                    let now = Instant::now();
+                    self.tools.loading.begin(now);
+                    self.tools.loading.tick(now + Duration::from_secs(1));
                 }
                 self.perf.prepare(self.gpu.as_ref().unwrap());
                 self.draw();

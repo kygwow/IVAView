@@ -150,6 +150,7 @@ impl Prefs {
 }
 #[derive(Default)]
 pub struct Tools {
+    pub loading: loading::Loading,
     pub editor: Option<edit::Editor>,
     pub exporting: bool,
     pub archive: Option<archive::Selection>,
@@ -298,6 +299,7 @@ impl App {
             self.flash(e.to_string());
             return;
         }
+        self.tools.loading.finish();
         self.request = None;
         self.generation += 1;
         self.frame = None;
@@ -314,6 +316,11 @@ impl App {
     }
     pub fn tick(&mut self, el: &ActiveEventLoop) {
         let now = Instant::now();
+        if self.tools.loading.tick(now) {
+            if let Some(w) = &self.win {
+                w.request_redraw();
+            }
+        }
         let mut deadline = None;
         for t in [
             &mut self.tools.until,
@@ -353,6 +360,7 @@ impl App {
             deadline = Some(self.next);
         }
         let next = [
+            self.tools.loading.deadline(),
             deadline,
             self.tools.osd,
             self.tools.until,

@@ -31,6 +31,10 @@ MAT v4, MATLAB sparse matrices and external links are unsupported. Plots can sub
 
 ## Image navigation
 
+[Orbit](examples/orbit-rgb.ome.tif) is a synthetic 16-bit RGB OME-TIFF. One TIFF page contains one interleaved RGB plane. IVA View exposes Z and T for this layout (one OME Channel with three samples per pixel). The example has six time points with seven depths each. Pages 1 and 8 show the same depth at different times. Use **Tab** to change either axis independently. Rebuild it with `uv run tools/fixtures/rgb_zt.py`.
+
+Opening a file or requesting a plane shows a centered indicator after 160 ms. During cold start the viewer uses a small logo and three dots until it can draw the full overlay.
+
 Move to the left edge for folders and the bottom edge for thumbnails. Right-click to choose a resampling kernel, change display settings or configure shortcuts.
 
 | Default control | Action |

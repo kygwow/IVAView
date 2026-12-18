@@ -29,6 +29,8 @@ pub struct Frame {
     pub w: u32,
     pub h: u32,
     pub data: Pixels,
+    // GPU upload pads RGB to RGBA. Retain the source layout for labels and OME indexing.
+    packed_rgb: bool,
     pub delay: u32,
     pub passes: u32,
     pub tags: Vec<(&'static str, String)>,
@@ -49,6 +51,8 @@ impl Frame {
             Pixels::Word(_) => "Gray 16",
             Pixels::Float(_) => "Float 32",
             Pixels::Linear(_) => "RGBA float",
+            Pixels::Color(_) if self.packed_rgb => "RGB 8",
+            Pixels::Wide(_) if self.packed_rgb => "RGB 16",
             Pixels::Color(_) => "RGBA 8",
             Pixels::Wide(_) => "RGBA 16",
         }
@@ -84,6 +88,7 @@ impl Frame {
         };
         let mut f = Self {
             tags: vec![],
+            packed_rgb: false,
             delay: 0,
             passes: 1,
             w,
@@ -137,7 +142,8 @@ impl Frame {
 type Tif = Decoder<BufReader<File>>;
 fn tiff_frame(d: &mut Tif) -> Result<Frame> {
     let (w, h) = d.dimensions()?;
-    let pixels = match (d.colortype()?, d.read_image()?) {
+    let color = d.colortype()?;
+    let pixels = match (color, d.read_image()?) {
         (ColorType::Gray(8), DecodingResult::U8(v)) => Pixels::Gray(v),
         (ColorType::Gray(16), DecodingResult::U16(v)) => Pixels::Word(v),
         (ColorType::Gray(32), DecodingResult::F32(v)) => Pixels::Float(v),
@@ -156,6 +162,7 @@ fn tiff_frame(d: &mut Tif) -> Result<Frame> {
         _ => return Err("Unsupported TIFF pixel type".into()),
     };
     let mut frame = Frame::new(w, h, pixels)?;
+    frame.packed_rgb = matches!(color, ColorType::RGB(_));
     use tiff::tags::Tag;
     for (tag, label) in [
         (Tag::Make, "Make"),
@@ -195,9 +202,13 @@ impl Stack {
         let (decoder, frame) = if matches!(ext.as_str(), "tif" | "tiff") {
             let mut d = Decoder::new(BufReader::new(File::open(path)?))?;
             let f = tiff_frame(&mut d)?;
-            if f.scalar() {
+            if f.scalar() || f.packed_rgb {
                 if let Ok(desc) = d.get_tag_ascii_string(tiff::tags::Tag::ImageDescription) {
-                    layout = science::Layout::parse(&desc, f.w, f.h);
+                    layout = if f.scalar() {
+                        science::Layout::parse(&desc, f.w, f.h)
+                    } else {
+                        science::Layout::parse_samples(&desc, f.w, f.h, 3)
+                    };
                     if let Some(l) = &layout {
                         if l.kind == "ImageJ" && l.len() > 1 && !d.more_images() {
                             reader = Some(science::contiguous(path, &mut d, &f, l.len())?);

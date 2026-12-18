@@ -41,12 +41,19 @@ impl App {
             None
         };
         if let Some(tx) = &self.request {
-            let _ = tx.send((
-                self.page,
-                self.sci.ticket,
-                mix,
-                self.mat.as_ref().and_then(|m| m.selected.clone()),
-            ));
+            if tx
+                .send((
+                    self.page,
+                    self.sci.ticket,
+                    mix,
+                    self.mat.as_ref().and_then(|m| m.selected.clone()),
+                ))
+                .is_ok()
+            {
+                self.tools.loading.begin(Instant::now());
+            } else {
+                self.tools.loading.finish();
+            }
         }
     }
     pub fn change_mix(&mut self, on: bool) {
@@ -83,10 +90,12 @@ impl App {
         };
         let mut xyz = l.coords(raw);
         let old = xyz;
-        crate::ui::section(
-            ui,
-            &format!("{}    /    Z {}    C {}    T {}", l.kind, l.z, l.c, l.t),
-        );
+        let title = if l.kind == "OME RGB" {
+            format!("OME RGB    /    Z {}    T {}", l.z, l.t)
+        } else {
+            format!("{}    /    Z {}    C {}    T {}", l.kind, l.z, l.c, l.t)
+        };
+        crate::ui::section(ui, &title);
         ui.spacing_mut().slider_width = 144.;
         for (axis, (label, n)) in [("Z", l.z), ("C", l.c), ("T", l.t)].into_iter().enumerate() {
             if n < 2 || axis == 1 && self.sci.mix {
