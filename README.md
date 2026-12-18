@@ -10,55 +10,74 @@
   <a href="README.ko.md">한국어</a>
 </p>
 
-Open a 16-bit image, step through a microscope stack, or inspect a MATLAB array as an image, matrix or plot. IVA View runs locally without MATLAB, Python or a companion app.
+**IVA View** opens 16-bit images, microscopy stacks and multidimensional arrays in one desktop window. Drop a file into the viewer to explore it locally. No MATLAB or Python installation is required.
 
-**Available from source** · [Build on Windows x64](docs/BUILD.md) to try the viewer. There is no installer yet. Apple Silicon support is experimental. Native Mac testing is planned before binary releases.
+Click a spot in an image to read its pixel value. With an array open, switch between an image and a table of the same plane, or plot selected rows and columns.
+
+You can [build IVA View from source on Windows x64](#build). Downloadable packages are planned after testing on Apple Silicon hardware.
 
 ## Array View
 
-Open **MAT · NPY · NPZ · HDF5 · CSV · TSV** files without starting MATLAB or Python. Press **M** to browse variables, select an array and choose how to read it. Drag the lower-right corner to resize the workspace.
+**MAT · NPY · NPZ · HDF5 · CSV · TSV**
 
-| Image · Explore a slice in color | Matrix · Read the same slice as numbers |
+The **Array Workspace** lists each variable's name, value, dimensions and data type. Expand MATLAB structs and cells to find nested arrays. Press **M** to hide or reopen the workspace.
+
+| **Image** · See how values vary across a plane | **Matrix** · Compare values in the same plane |
 | --- | --- |
-| ![First slice of a synthetic spiral with a color scale](docs/images/array-image.png) | ![Original integer values from the same intensity slice](docs/images/array-matrix.png) |
-| **Line · Follow a signal across one row** | **Scatter · Map pairs of coordinates** |
-| ![Normalized intensity profile across the first slice](docs/images/array-line.png) | ![121 pairs of X and Y coordinates from a two-row array](docs/images/array-scatter.png) |
+| ![Array plane with a color scale](docs/images/array-image.png) | ![Numeric matrix with row and column headers](docs/images/array-matrix.png) |
+| **Line** · Follow a signal along a row or column | **Scatter** · Explore the relationship between two variables |
+| ![Values plotted against their index](docs/images/array-line.png) | ![Scatter plot with two rows assigned to X and Y](docs/images/array-scatter.png) |
 
-**Try the synthetic examples** · [spiral.mat](docs/examples/spiral.mat) · [profile.csv](docs/examples/profile.csv)
+In **Matrix**, drag across cells or click a row or column header. Press **Ctrl+C** to copy the selection into a spreadsheet. Planes with eight or fewer rows or columns open in Matrix by default. You can change the threshold or disable automatic switching in **Settings → Arrays**.
 
-1. Open `spiral.mat` and select `intensity`. Step through the 192 × 192 × 5 array in **Image**, then switch to **Matrix** to copy a row, column or rectangular selection.
-2. Open `profile.csv` in **Line** to see a normalized row from the first slice. Back in the MAT file, select `na_design` and choose **Scatter** to use its two rows as X and Y.
-
-Browse nested MATLAB structs and cells, permute axes or switch between amplitude, phase, real and imaginary components. For large MAT v7.3 and HDF5 datasets, View reads the selected slice on demand. [Formats and limits](docs/FORMATS.md)
+Use **Permute** to choose the horizontal and vertical dimensions, then step through the remaining dimensions. For complex arrays, switch between amplitude, phase, real and imaginary components. The MAT v7.3 and HDF5 readers load the selected plane on demand.
 
 ## Image View
 
-[Open the Orbit example](docs/examples/orbit-rgb.ome.tif) · 16-bit RGB · 320 × 320 · 7 depths × 6 time points
+Browse everyday photos, 16-bit and floating-point TIFFs, OME-TIFFs and ImageJ stacks. The controls appear over the image when you need them, keeping the image in place.
 
-![Orbit in IVA View with depth, time, RGB balance and a histogram](docs/images/view.png)
+![Display panel with depth, time, RGB balance and histogram controls](docs/images/view.png)
 
-1. Press **Tab** to pin **Display**. Move **Z** to focus on different strands and **T** to rotate the pattern. Adjust **RGB balance** without changing the source data.
-2. Choose **Permute → XZ** and switch from **Pixels** to **Physical**. The synthetic voxel spacing is 0.25 × 0.25 × 5 µm, so one Z step appears 20 times taller than one X step. Use **Spacing** to enter missing values.
-3. Hover at the right edge to reopen **Display**. Choose **Expand** for detailed controls on ordinary photos. Drag the lower grip to resize the panel. Click the mouse wheel to toggle fullscreen.
+### Adjust brightness and color
+
+Move the pointer to the right edge to open **Display**. Press **Tab** to pin or unpin the panel. Scientific stacks open with detailed controls. For ordinary photos, choose **Expand**.
+
+If a 16-bit image looks too dark or too bright, press **A** to set the display range automatically. Use the histogram to adjust **Low** and **High** for the intensity range you want to inspect. Changing the display range preserves the original pixel values.
+
+**RGB balance** adjusts the contribution of red, green and blue to the displayed image. For OME-TIFFs with separate fluorescence channels, use **Composite channels** to assign each channel a color and intensity range and view them together.
+
+### Explore depth and time
+
+When the stack provides axis information, select depth **Z**, channel **C** and time **T** independently. To follow changes over time at a particular depth, hold Z fixed and move T.
+
+Choose **Permute** for XY, XZ or YZ sections and their transposed orientations. **Pixels** draws every sample as a square. **Physical** uses the recorded spacing between pixels and planes to put both axes on the same physical scale. If spacing is missing, enter X, Y and Z intervals in micrometres under **Spacing**. Manual values apply only while that file is open.
+
+## Browse files and control the view
 
 | Task | Default controls |
 | --- | --- |
-| Browse folders | Move to the left edge. Select **Grid ›** to browse thumbnails beside the tree. Press **Ctrl+G** to toggle the grid. Move with the arrow keys and open with **Enter** or a double-click. Use **Favorites → + Current** to bookmark the folder and **Edit** to rename, reorder or remove shortcuts. |
-| Navigate files and stacks | Use **← / →** to change files. Move to the bottom edge or press **T** for thumbnails. Layered thumbnails mark stacks. Scroll through planes or press **Space** to play. |
-| Inspect 16-bit and floating-point TIFFs | Press **A** for automatic contrast and click a pixel to read its value. Press **1** for native scale or **F** to fit. |
-| Explore OME-TIFF and ImageJ stacks | Step through planes. For compatible OME-TIFFs, navigate Z, C and T and combine channels with individual colors and display ranges. |
-| Browse a ZIP | Drop the archive or open it with **Ctrl+O**. Pick an image in the top bar or use **← / →**. Only the selected member is extracted to a temporary file. |
-| Preview camera RAW | On Windows, thumbnails use embedded previews when available. The main view shows the image developed with LibRaw. |
+| Browse folders | Move to the left edge for the folder tree. Choose **Grid ›** or press **Ctrl+G** to show thumbnails beside it. |
+| Switch files | Use **← / →** to change files. Move to the bottom edge or press **T** for thumbnails. Layered thumbnails identify stacks. |
+| Navigate a stack | Scroll through planes or press **Space** to play or pause. |
+| Zoom and fullscreen | Use **Ctrl+wheel** to zoom, **1** for native scale and **F** to fit. Click the mouse wheel to toggle fullscreen. |
+| Manage favorites | Choose **Favorites → + Current** to add a folder. Use **Edit** to rename, reorder or remove shortcuts. |
+| Browse a ZIP | Press **Ctrl+O** to open the archive. Pick an image in the top bar or use **← / →**. Only the selected member is extracted to a temporary file. |
 
-**Windows Explorer previews** work independently of default app selection. Enable **Settings → General → Auto contrast for TIFF thumbnails** for contrast-adjusted 16-bit previews and layered thumbnails for TIFFs that Windows recognizes as multi-page. To set a default viewer, register formats in **Settings → File types**, then choose the app in Windows.
+Right-click to choose a resampling kernel or transparency background. Press **Ctrl+,** for theme and input settings. Windows loads extended codecs for camera RAW, PSD and EXR on demand. [Supported formats and limits](docs/FORMATS.md)
 
-### Save the current plane as PNG
+### Preview TIFFs in Windows Explorer
 
-Right-click **Edit & save PNG…**. Drag on the preview to crop, rotate in 90° steps, resize or adjust brightness and contrast. **Save PNG copy…** writes a new 8-bit-per-channel PNG with the current display range, color map and transparency. The copy omits original numeric precision, other planes and scientific metadata.
+Enable **Settings → General → Auto contrast for TIFF thumbnails** for contrast-adjusted 16-bit previews. A layered thumbnail identifies TIFFs that Windows recognizes as multi-page.
 
-![Crop, resize and tone controls on a synthetic 16-bit test image](docs/images/edit.png)
+Windows manages thumbnails and default applications separately. To open files in IVA View with a double-click, register formats in **Settings → File types**, then choose IVA View in Windows default app settings.
 
-Right-click to choose a resampling kernel or transparency background. Press **Ctrl+,** for theme and input settings. Extended codecs and array modules load on demand. [Controls, formats and limits](docs/FORMATS.md)
+## Save the current plane as a PNG
+
+Right-click and choose **Edit & save PNG…**. Drag over the preview to crop, rotate the image in 90° steps, resize or adjust brightness and contrast. Choose **Save PNG copy…** to write a new file.
+
+![Crop, rotation, output dimensions, brightness and contrast controls](docs/images/edit.png)
+
+The PNG captures the current display range, color map and transparency at 8 bits per channel. It omits the remaining planes and scientific metadata. Keep the original file for quantitative analysis and comparisons across planes.
 
 ## Build
 
@@ -81,7 +100,7 @@ On Apple Silicon, use `bash build.sh`. Native testing of Finder integration, Met
 
 ## Feedback and privacy
 
-[Report a problem](https://github.com/kygwow/IVAView/issues/new/choose) with your OS, build and steps to reproduce it. Use a synthetic example if you can. Check screenshots and [local logs](docs/FORMATS.md#diagnostics-and-updates) for names, paths and unpublished data before sharing. The viewer does not upload reports automatically.
+[Report a problem](https://github.com/kygwow/IVAView/issues/new/choose) with your OS, build and steps to reproduce it. Check screenshots and [local logs](docs/FORMATS.md#diagnostics-and-updates) for names, paths and unpublished data before sharing. The viewer does not upload reports automatically.
 
 ## License
 
