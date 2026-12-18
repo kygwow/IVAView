@@ -16,7 +16,16 @@ disk() {
     hdiutil create -quiet -format UDZO -volname "IVA $1" -srcfolder "$work/payload" "$work/$name"
     codesign --force --sign "${IVA_SIGN_IDENTITY:--}" "$work/$name"
     codesign --verify --strict "$work/$name"
-    hdiutil verify "$work/$name"
+    # A disk image helper may still hold the newly signed file on CI.
+    for delay in 1 2 4 8 16; do
+        if hdiutil verify "$work/$name"; then
+            break
+        fi
+        if [[ $delay == 16 ]]; then
+            return 1
+        fi
+        sleep "$delay"
+    done
     mv -f "$work/$name" dist/
     (cd dist && shasum -a 256 "$name" > "$name.sha256")
 }
