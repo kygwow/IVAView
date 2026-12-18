@@ -15,6 +15,7 @@ mod input;
 mod loading;
 mod mat;
 mod matrix;
+mod panel_controls;
 mod panels;
 mod plot;
 mod prefs;
@@ -130,6 +131,8 @@ impl App {
         if self.initial.is_none() {
             self.nav.sync(&path, self.proxy.clone());
         }
+        self.view.rgb = [1.; 3];
+        self.tools.display_expanded = None;
         self.tools.metadata.clear();
         self.tools.point = None;
         self.tools.show = false;
@@ -412,7 +415,7 @@ impl App {
         } else {
             shown
         };
-        let mut p = shown.map_or([0.; 12], |f| {
+        let mut p = shown.map_or([0.; 16], |f| {
             view.params(f, vec2(size.width as f32, size.height as f32))
         });
         // Lower four bits hold orientation. Bits 4-5 select the alpha backdrop, also for reference A.
@@ -560,6 +563,12 @@ impl ApplicationHandler<Msg> for App {
                         self.nav.grid = mode == "grid";
                         self.nav.tree_pin = mode == "folders" || mode == "all";
                         self.nav.pinned = self.nav.tree_pin;
+                        if mode == "panel-check" || mode == "array-resize" {
+                            self.test_panel_inputs(&mode);
+                        }
+                        if mode == "rgb-red" {
+                            self.view.rgb = [1., 0., 0.];
+                        }
                         if mode == "folder-resize" {
                             self.test_folder_resize();
                         }
@@ -1057,6 +1066,7 @@ impl App {
             {
                 if *pressed && !*repeat {
                     self.inspector ^= true;
+                    self.tools.display_hover = false;
                     ctx.memory_mut(|m| {
                         if let Some(id) = m.focused() {
                             m.surrender_focus(id)
@@ -1068,6 +1078,83 @@ impl App {
                 true
             }
         });
+    }
+    fn test_panel_inputs(&mut self, mode: &str) {
+        use egui::{pos2, Event, Key, Pos2, Rect};
+        let ctx = egui::Context::default();
+        let win = self.win.clone().unwrap();
+        let draw = |app: &mut App, pos: Pos2, button: Option<bool>, tab: Option<bool>| {
+            let mut input = egui::RawInput {
+                screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(960., 720.))),
+                ..Default::default()
+            };
+            input.events.push(Event::PointerMoved(pos));
+            if let Some(pressed) = button {
+                input.events.push(Event::PointerButton {
+                    pos,
+                    button: egui::PointerButton::Primary,
+                    pressed,
+                    modifiers: Default::default(),
+                });
+            }
+            if let Some(pressed) = tab {
+                input.events.push(Event::Key {
+                    key: Key::Tab,
+                    physical_key: None,
+                    pressed,
+                    repeat: false,
+                    modifiers: Default::default(),
+                });
+            }
+            app.handle_tab(&mut input, &ctx);
+            let _ = ctx.run(input, |c| app.ui(c, &win));
+        };
+        let center = pos2(560., 300.);
+        draw(self, center, None, None);
+        draw(self, center, None, None);
+        if mode == "panel-check" {
+            let edge = pos2(958., 360.);
+            draw(self, edge, None, None);
+            assert!(self.tools.display_hover && !self.inspector);
+            draw(self, edge, None, None);
+            let bounds = self.tools.display_bounds.unwrap();
+            let button = bounds.min + vec2(120., 23.);
+            for down in [None, Some(true), Some(false), None] {
+                draw(self, button, down, None);
+            }
+            assert_eq!(self.tools.display_expanded, Some(true));
+            assert!(self.tools.display_bounds.unwrap().height() > bounds.height());
+            draw(self, edge, None, Some(true));
+            draw(self, center, None, Some(false));
+            assert!(self.inspector);
+            draw(self, center, None, Some(true));
+            draw(self, center, None, Some(false));
+            assert!(!self.inspector && !self.tools.display_hover);
+            return;
+        }
+        let bounds = |app: &App| app.mat.as_ref().unwrap().bounds.unwrap();
+        for (i, delta) in [vec2(-62., 0.), vec2(0., -74.), vec2(37., 36.)]
+            .into_iter()
+            .enumerate()
+        {
+            let r = bounds(self);
+            let start = match i {
+                0 => r.right_center() - vec2(6., 0.),
+                1 => r.center_bottom() - vec2(0., 6.),
+                _ => r.right_bottom() - vec2(8., 8.),
+            };
+            draw(self, start, None, None);
+            draw(self, start, Some(true), None);
+            draw(self, start + delta, None, None);
+            draw(self, start + delta, Some(false), None);
+            draw(self, center, None, None);
+            let actual = bounds(self).size() - r.size();
+            assert!(
+                (actual - delta).length() < 4.,
+                "array grip {i} expected {delta:?}, got {actual:?} bounds {r:?}, pref {:?}",
+                self.pref.array_size
+            );
+        }
     }
     fn test_folder_resize(&mut self) {
         let ctx = egui::Context::default();

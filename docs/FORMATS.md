@@ -31,6 +31,12 @@ MAT v4, MATLAB sparse matrices and external links are unsupported. Plots can sub
 
 ## Image navigation
 
+Hover at the right edge for **Display**. Arrays, files with scientific axes, stacks without animation timing, 16-bit images and floating-point images default to the expanded panel. Use **Expand** or **Compact** to override the choice for the current file.
+
+For color images, each RGB multiplier ranges from 0 to 200%. The same balance applies across Z and T and resets to 100% when opening another file. It affects the rendered image, clipboard image and PNG export. Pixel probes and histograms retain their original values. Independent acquisition channels still have separate composite controls.
+
+Drag the right or bottom handle of **Array Workspace** to resize one dimension, or the corner for both. Double-click a handle to restore its default size.
+
 [Orbit](examples/orbit-rgb.ome.tif) is a synthetic 16-bit RGB OME-TIFF. One TIFF page contains one interleaved RGB plane. IVA View exposes Z and T for this layout (one OME Channel with three samples per pixel). The example has six time points with seven depths each. Pages 1 and 8 show the same depth at different times. Use **Tab** to change either axis independently. Rebuild it with `uv run tools/fixtures/rgb_zt.py`.
 
 Opening a file or requesting a plane shows a centered indicator after 160 ms. During cold start the viewer uses a small logo and three dots until it can draw the full overlay.
@@ -39,7 +45,7 @@ Move to the left edge for folders and the bottom edge for thumbnails. Right-clic
 
 | Default control | Action |
 | --- | --- |
-| Tab | Toggle histogram, range controls and metadata |
+| Tab | Pin or unpin Display |
 | A | Auto-range the current plane |
 | Left / Right | Previous / next file |
 | Wheel | Zoom a single image or step through stack frames |

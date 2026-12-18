@@ -3,6 +3,7 @@ use egui::Vec2;
 pub const FILTERS: [&str; 5] = ["Nearest", "Bilinear", "Bicubic", "Magic M3", "Lanczos 3"];
 #[derive(Clone)]
 pub struct View {
+    pub rgb: [f32; 3],
     pub turns: u8,
     pub flip: [bool; 2],
     pub clipping: bool,
@@ -17,6 +18,7 @@ pub struct View {
 impl Default for View {
     fn default() -> Self {
         Self {
+            rgb: [1.; 3],
             turns: 0,
             flip: [false; 2],
             clipping: false,
@@ -39,7 +41,7 @@ impl View {
         let d = self.dim(f);
         (size.x / d.x).min(size.y / d.y) * self.zoom
     }
-    pub fn params(&self, f: &Frame, size: Vec2) -> [f32; 12] {
+    pub fn params(&self, f: &Frame, size: Vec2) -> [f32; 16] {
         let s = self.scale(f, size);
         let o = (size - self.dim(f) * s) * 0.5 + self.pan;
         [
@@ -55,6 +57,10 @@ impl View {
             0.,
             (self.turns + 4 * self.flip[0] as u8 + 8 * self.flip[1] as u8) as f32,
             self.clipping as u8 as f32,
+            self.rgb[0],
+            self.rgb[1],
+            self.rgb[2],
+            0.,
         ]
     }
     pub fn dim(&self, f: &Frame) -> Vec2 {
@@ -120,6 +126,11 @@ impl View {
         let rgb = f.sample(i);
         let c = rgb.map(|v| ((v - lo) / (hi - lo)).clamp(0., 1.).powf(1. / self.gamma));
         let mut out = self.colors(c);
+        if !f.scalar() {
+            for (v, gain) in out.iter_mut().zip(self.rgb) {
+                *v = (*v * gain).clamp(0., 1.);
+            }
+        }
         if self.clipping && rgb.iter().any(|v| *v >= hi) {
             out = [1., 0., 0.]
         }

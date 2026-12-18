@@ -300,7 +300,7 @@ impl App {
             return;
         }
         let size = ctx.screen_rect().size();
-        if self.inspector && !m.inspector_was_open && size.x < 820. && self.frame.is_some() {
+        if self.inspector && !m.inspector_was_open && size.x < 620. && self.frame.is_some() {
             m.open = false;
         }
         m.inspector_was_open = self.inspector;
@@ -315,11 +315,49 @@ impl App {
             };
             let free = size.x - left - if self.inspector { 322. } else { 0. };
             let stacked = m.panel_view() && free < 560.;
-            let width = if m.panel_view() && !stacked {
+            let suggested = if m.panel_view() && !stacked {
                 (free * 0.39).clamp(245., 414.)
             } else {
                 (free - 46.).clamp(222., 414.)
             };
+            let max_w = (free
+                - if m.panel_view() && !stacked {
+                    250.
+                } else {
+                    46.
+                })
+            .max(222.);
+            let bottom = if self.nav.strip || self.nav.pinned {
+                self.pref.thumb * 0.72 + 64.
+            } else {
+                0.
+            };
+            let top = if m.panel_view() { 12. } else { 46. };
+            let max_h = (size.y
+                - top
+                - 80.
+                - bottom
+                - if stacked {
+                    130.
+                } else if self.count > 1 {
+                    52.
+                } else {
+                    0.
+                })
+            .max(108.);
+            let min = vec2(245_f32.min(max_w), 176_f32.min(max_h));
+            let max = vec2(max_w, max_h);
+            let dims = vec2(
+                self.pref.array_size[0].unwrap_or(suggested),
+                self.pref.array_size[1].unwrap_or(if stacked {
+                    size.y * 0.27 + 10.
+                } else {
+                    size.y - 168.
+                }),
+            )
+            .clamp(min, max);
+            let width = dims.x;
+            let mut save_size = false;
             let window = egui::Window::new("Array workspace")
                 .id(egui::Id::new(("mat-workspace", m.panel_view())))
                 .open(&mut open)
@@ -335,18 +373,18 @@ impl App {
                 .frame(card(ctx).inner_margin(11))
                 .show(ctx, |ui| {
                     ui.set_width(width);
+                    ui.set_height(dims.y);
+                    let body = egui::Rect::from_min_size(ui.cursor().min, dims);
                     if m.selected.is_some() {
                         view_picker(ui, m, width);
                         ui.add_space(5.);
                     }
+                    let body_height = (body.bottom() - ui.cursor().top()).max(40.);
                     egui::ScrollArea::vertical()
                         .id_salt("mat-body")
-                        .max_height(if stacked {
-                            (size.y * 0.27 - 40.).max(54.)
-                        } else {
-                            (size.y - 220.).max(100.)
-                        })
-                        .auto_shrink([true, true])
+                        .max_height(body_height)
+                        .min_scrolled_height(35.)
+                        .auto_shrink([false, false])
                         .show(ui, |ui| {
                             ui.set_width(width);
                             if !self.error.is_empty() {
@@ -364,10 +402,7 @@ impl App {
                                 + rank.saturating_sub(2) as f32 * 27.
                                 + if rank > 3 { 26. } else { 0. };
                             let pitch = 21. + ui.spacing().item_spacing.y;
-                            let list_height = ((size.y - 220. - reserve).min(size.y * 0.33)
-                                / pitch)
-                                .floor()
-                                .max(3.)
+                            let list_height = ((body_height - reserve) / pitch).floor().max(3.)
                                 * pitch
                                 - ui.spacing().item_spacing.y;
                             change = m.variables(ui, list_height);
@@ -453,8 +488,9 @@ impl App {
                                     if !m.panel_view()
                                         && ui.button("Color scale   ·   Tab").clicked()
                                     {
+                                        self.tools.display_expanded = Some(true);
                                         self.inspector = !self.inspector;
-                                        if self.inspector && size.x < 820. {
+                                        if self.inspector && size.x < 620. {
                                             m.open = false;
                                         }
                                     }
@@ -466,7 +502,27 @@ impl App {
                                 ui.label("No viewable arrays. Expand fields to inspect values.");
                             }
                         });
+                    ui.set_clip_rect(body.expand(12.).intersect(ctx.screen_rect()));
+                    crate::panel_controls::handles(ui, "arrays", body.expand(12.), None, |i, h| {
+                        let delta = h.drag_delta();
+                        let next = (dims + delta).clamp(min, max);
+                        for axis in 0..2 {
+                            if i == axis || i == 2 {
+                                if h.double_clicked() {
+                                    self.pref.array_size[axis] = None;
+                                } else if h.dragged() {
+                                    self.pref.array_size[axis] = Some(next[axis]);
+                                }
+                            }
+                        }
+                        save_size |= h.drag_stopped() || h.double_clicked();
+                    });
                 });
+            if save_size {
+                if let Err(e) = self.pref.save() {
+                    self.error = e.to_string();
+                }
+            }
             m.open &= open;
             if m.open {
                 m.bounds = result.map(|r| r.response.rect);
@@ -481,13 +537,19 @@ impl App {
                     }
                 });
         }
-        if !m.panel_view() && m.bar && !self.inspector && self.frame.is_some() {
+        if !m.panel_view()
+            && m.bar
+            && !self.inspector
+            && !self.tools.display_hover
+            && self.frame.is_some()
+        {
             egui::Area::new("mat-bar".into())
                 .order(egui::Order::Foreground)
                 .anchor(Align2::RIGHT_CENTER, vec2(-10., -16.))
                 .show(ctx, |ui| {
                     card(ctx).inner_margin(7).show(ui, |ui| {
                         if colorbar(ui, &self.view, (size.y * 0.48).clamp(82., 360.)).clicked() {
+                            self.tools.display_expanded = Some(true);
                             self.inspector = true;
                         }
                     });

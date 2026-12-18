@@ -2,6 +2,7 @@ struct Params {
     origin: vec2f, scale: f32, mode: f32,
     low: f32, high: f32, gamma: f32, kind: f32,
     palette: f32, srgb: f32, pad: vec2f,
+    gain: vec4f,
 }
 @group(0) @binding(0) var image: texture_2d<u32>;
 @group(0) @binding(1) var<uniform> p: Params;
@@ -88,6 +89,7 @@ fn filtered(pos:vec2f,size:vec2i)->vec4f{
             let f=vec3f(1.,0.92,0.18);
             if t<1. {c=mix(a,b,t);} else if t<2. {c=mix(b,d,t-1.);} else if t<3. {c=mix(d,e,t-2.);} else {c=mix(e,f,t-3.);}
         }
+        if p.kind>=2. { c=clamp(c*p.gain.rgb,vec3f(0.),vec3f(1.)); }
         if p.pad.y!=0. && any(read_pixel(vec2i(pos)).rgb>=vec3f(p.high)){c=vec3f(1.,0.,0.);}
         color=c;
         if v.a<1. {

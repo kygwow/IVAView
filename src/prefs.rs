@@ -84,6 +84,7 @@ pub struct Prefs {
     pub filters: [usize; 2],
     pub cache: usize,
     pub geometry: Option<(i32, i32, u32, u32)>,
+    pub array_size: [Option<f32>; 2],
     pub tree_width: f32,
     pub tree_height: f32,
     pub grid_width: f32,
@@ -105,6 +106,7 @@ impl Default for Prefs {
             filters: [0; 2],
             cache: 96,
             geometry: None,
+            array_size: [None; 2],
             tree_width: 220.,
             tree_height: 400.,
             grid_width: 510.,
@@ -150,6 +152,9 @@ impl Prefs {
 }
 #[derive(Default)]
 pub struct Tools {
+    pub display_hover: bool,
+    pub display_expanded: Option<bool>,
+    pub display_bounds: Option<egui::Rect>,
     pub loading: loading::Loading,
     pub editor: Option<edit::Editor>,
     pub exporting: bool,

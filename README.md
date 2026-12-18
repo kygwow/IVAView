@@ -39,7 +39,7 @@ Browse nested MATLAB structs and cells, permute axes or switch between amplitude
 
 *Three channels of a synthetic OME-TIFF in IVA View. Toggle a channel or change its display range without rewriting the source pixels.*
 
-Press **Tab** to inspect the histogram, display range and metadata. Panels float over the image so the point you are inspecting stays in place.
+Hover at the right edge to open **Display**. Press **Tab** to pin or unpin it. Scientific stacks and arrays open with detailed controls. For an ordinary RGB photo, choose **Expand** for RGB balance, histogram, range and metadata. Drag the right edge, bottom edge or corner of **Array Workspace** to resize it. Panels float over the image so the point you are inspecting stays in place.
 
 | Task | Default controls |
 | --- | --- |

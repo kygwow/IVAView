@@ -379,7 +379,7 @@ impl App {
     pub fn panels(&mut self, ctx: &egui::Context) {
         let size = ctx.screen_rect().size();
         let pointer = ctx.pointer_hover_pos();
-        let resizing = crate::explorer::resizing(ctx);
+        let resizing = crate::panel_controls::resizing(ctx, "folders");
         if let Some(p) = pointer {
             if p.x < 8. && !ctx.is_using_pointer() {
                 self.nav.tree = true;
@@ -617,7 +617,7 @@ impl App {
                         ("Space   /   F5", "Play stack · slideshow"),
                         ("Drag", "Pan"),
                         ("F   /   1   /   F11", "Fit · 100% · fullscreen"),
-                        ("Tab   /   T", "Inspector · thumbnails"),
+                        ("Tab   /   T", "Pin Display · thumbnails"),
                         ("Ctrl+G", "Folder grid · arrows to move, Enter to open"),
                         (
                             "A   /   R   /   C   /   S",

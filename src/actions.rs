@@ -232,7 +232,7 @@ impl App {
         item!(ui, "Edit & save PNG…", self.start_edit());
         item!(ui, "IVA Analysis", "Ctrl+Enter", self.analyze());
         ui.separator();
-        item!(ui, "Inspector", "Tab", self.inspector = !self.inspector);
+        item!(ui, "Pin Display", "Tab", self.inspector = !self.inspector);
         item!(ui, "Full screen", "F11", self.fullscreen());
         item!(ui, "Fit to window", "F", self.view.fit());
         item!(ui, "Actual pixels", "1", {

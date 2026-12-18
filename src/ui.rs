@@ -74,23 +74,131 @@ impl App {
     pub fn step(&mut self, d: isize) {
         self.seek(self.page.saturating_add_signed(d));
     }
-    fn settings(&mut self, ui: &mut egui::Ui, f: &Arc<Frame>) {
-        ui.set_width(258.);
-        ui.horizontal(|ui| {
-            ui.label(Text::new("Display").strong().size(19.));
-            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                if ui.small_button("Close  ·  Tab").clicked() {
-                    self.inspector = false;
-                }
+    fn display_panel(&mut self, ctx: &egui::Context, f: &Arc<Frame>, bottom: f32, transport: bool) {
+        let size = ctx.screen_rect().size();
+        let rich = self.mat.is_some()
+            || self.sci.axes.is_some()
+            || (self.count > 1 && f.delay == 0)
+            || matches!(
+                f.data,
+                data::Pixels::Word(_)
+                    | data::Pixels::Wide(_)
+                    | data::Pixels::Float(_)
+                    | data::Pixels::Linear(_)
+            );
+        let expanded = self.tools.display_expanded.unwrap_or(rich);
+        let response = egui::Area::new("display".into())
+            .order(egui::Order::Foreground)
+            .anchor(Align2::RIGHT_TOP, vec2(-8., 8.))
+            .show(ctx, |ui| {
+                card(ctx).inner_margin(12).show(ui, |ui| {
+                    ui.set_width(268.);
+                    ui.horizontal(|ui| {
+                        ui.strong("Display");
+                        if crate::panel_controls::pin(
+                            ui,
+                            &mut self.inspector,
+                            "Keep Display open  ·  Tab",
+                        ) {
+                            self.tools.display_hover = true;
+                        }
+                        if ui
+                            .button(if expanded { "Compact" } else { "Expand" })
+                            .clicked()
+                        {
+                            self.tools.display_expanded = Some(!expanded);
+                        }
+                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                            if ui.button("Close").clicked() {
+                                self.inspector = false;
+                                self.tools.display_hover = false;
+                            }
+                        });
+                    });
+                    ui.separator();
+                    ui.label(
+                        Text::new(format!("{} × {}    /    {}", f.w, f.h, f.label()))
+                            .color(muted(ui)),
+                    );
+                    ui.spacing_mut().scroll = egui::style::ScrollStyle::solid();
+                    egui::ScrollArea::vertical()
+                        .id_salt(("display-controls", expanded))
+                        .max_height((size.y - bottom - if transport { 155. } else { 95. }).max(72.))
+                        .show(ui, |ui| {
+                            if expanded {
+                                self.settings(ui, f);
+                            } else {
+                                ui.horizontal(|ui| {
+                                    if ui.button("Fit").clicked() {
+                                        self.view.fit();
+                                    }
+                                    if ui.button("100%").clicked() {
+                                        self.view.zoom /=
+                                            self.view.scale(f, size * ctx.pixels_per_point());
+                                        self.view.pan = Vec2::ZERO;
+                                    }
+                                    if ui.button("Reset display").clicked() {
+                                        self.reset_display(f);
+                                    }
+                                });
+                                ui.add(Slider::new(&mut self.view.gamma, 0.1..=4.).text("Gamma"));
+                            }
+                        });
+                });
             });
-        });
-        ui.label(Text::new(format!("{} × {}    /    {}", f.w, f.h, f.label())).color(muted(ui)));
+        self.tools.display_bounds = Some(response.response.rect);
+    }
+    fn reset_display(&mut self, f: &Frame) {
+        self.tools.auto = false;
+        self.view = View {
+            range: f.auto,
+            ..Default::default()
+        };
+    }
+    fn settings(&mut self, ui: &mut egui::Ui, f: &Arc<Frame>) {
+        ui.set_width(250.);
         if self.mat.is_some() {
             if ui.button("Array workspace   ·   M").clicked() {
                 self.toggle_workspace();
             }
         }
         self.scientific_controls(ui);
+        if !f.scalar() {
+            ui.separator();
+            ui.horizontal(|ui| {
+                ui.label(Text::new("RGB BALANCE").size(11.).color(muted(ui)));
+                if ui.small_button("Reset RGB").clicked() {
+                    self.view.rgb = [1.; 3];
+                }
+            });
+            ui.spacing_mut().slider_width = 133.;
+            for (i, (label, swatch)) in [
+                ("R", Color::from_rgb(242, 97, 111)),
+                ("G", Color::from_rgb(53, 185, 121)),
+                ("B", Color::from_rgb(80, 148, 245)),
+            ]
+            .into_iter()
+            .enumerate()
+            {
+                ui.horizontal(|ui| {
+                    let (rect, _) = ui.allocate_exact_size(vec2(4., 16.), Sense::hover());
+                    ui.painter().rect_filled(rect, 2., swatch);
+                    ui.label(label);
+                    let mut percent = self.view.rgb[i] * 100.;
+                    if ui
+                        .add(
+                            Slider::new(&mut percent, 0.0..=200.)
+                                .integer()
+                                .suffix("%")
+                                .text(""),
+                        )
+                        .changed()
+                    {
+                        self.view.rgb[i] = percent / 100.;
+                    }
+                });
+            }
+        }
         self.histogram(ui, f);
         if self.mat.is_some() {
             workspace::scale_strip(ui, &self.view);
@@ -154,7 +262,11 @@ impl App {
                 .iter()
                 .enumerate()
             {
-                ui.selectable_value(&mut v.palette, i, *name);
+                ui.selectable_value(
+                    &mut v.palette,
+                    i,
+                    if i == 0 && !f.scalar() { "RGB" } else { *name },
+                );
             }
         });
         section(ui, "RESAMPLING");
@@ -183,11 +295,7 @@ impl App {
             }
         });
         if ui.button("Reset display").clicked() {
-            self.tools.auto = false;
-            self.view = View {
-                range: f.auto,
-                ..Default::default()
-            };
+            self.reset_display(f);
         }
     }
     pub fn ui(&mut self, ctx: &egui::Context, win: &Window) {
@@ -241,6 +349,7 @@ impl App {
                 m.range = None;
             }
             self.inspector = false;
+            self.tools.display_hover = false;
             self.playing = false;
             self.tools.slides = None;
             self.tools.menu = false;
@@ -249,6 +358,27 @@ impl App {
             if self.tools.settings {
                 self.tools.settings = false;
                 self.save()
+            }
+        }
+        if let Some(p) = ctx.pointer_hover_pos() {
+            let right = ctx.screen_rect().right();
+            if !ctx.is_using_pointer() && !ctx.memory(|m| m.any_popup_open()) {
+                if p.x >= right - 8.
+                    && p.y < ctx.screen_rect().bottom() - 10.
+                    && !self.inspector
+                    && !self.nav.grid
+                    && !self.tools.help
+                    && !self.tools.settings
+                    && !self.tools.menu
+                {
+                    self.tools.display_hover = true;
+                } else if self
+                    .tools
+                    .display_bounds
+                    .is_none_or(|r| p.x < r.left() - 10.)
+                {
+                    self.tools.display_hover = false;
+                }
             }
         }
         self.panels(ctx);
@@ -436,20 +566,8 @@ impl App {
                 }
                 response.context_menu(|ui| self.menu(ui, ctx, &f, sz));
             });
-        if self.inspector && !self.nav.grid {
-            egui::Area::new("display".into())
-                .order(egui::Order::Foreground)
-                .anchor(Align2::RIGHT_TOP, vec2(-14., 14.))
-                .show(ctx, |ui| {
-                    card(ctx).show(ui, |ui| {
-                        ui.spacing_mut().scroll = egui::style::ScrollStyle::solid();
-                        egui::ScrollArea::vertical()
-                            .max_height(
-                                (sz.y / dpi - bottom - if transport { 122. } else { 70. }).max(78.),
-                            )
-                            .show(ui, |ui| self.settings(ui, &f));
-                    });
-                });
+        if (self.inspector || self.tools.display_hover) && !self.nav.grid {
+            self.display_panel(ctx, &f, bottom, transport);
         }
         if transport {
             // Keep the bottom resize handle accessible beside the stack controls.

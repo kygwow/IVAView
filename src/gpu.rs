@@ -91,7 +91,7 @@ impl Gpu {
         });
         let uniform = device.create_buffer(&BufferDescriptor {
             label: None,
-            size: 48,
+            size: 64,
             usage: BufferUsages::UNIFORM | BufferUsages::COPY_DST,
             mapped_at_creation: false,
         });
@@ -118,7 +118,7 @@ impl Gpu {
         enc: &mut CommandEncoder,
         target: &TextureView,
         f: Option<&Arc<Frame>>,
-        mut params: [f32; 12],
+        mut params: [f32; 16],
     ) -> bool {
         let mut pass = enc.begin_render_pass(&RenderPassDescriptor {
             color_attachments: &[Some(RenderPassColorAttachment {

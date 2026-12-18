@@ -650,3 +650,21 @@ fn orbit_rgb_depth_and_time_match_source_samples() {
         assert_eq!(f.sample(y * 320 + x), expected);
     }
 }
+
+#[test]
+fn rgb_balance_preserves_raw_and_alpha() {
+    let f = Frame::new(1, 1, Pixels::Color(vec![100, 150, 190, 128])).unwrap();
+    let v = View {
+        rgb: [2., 0.5, 0.],
+        ..Default::default()
+    };
+    let (c, a) = v.display_pixel(&f, Vec2::ZERO);
+    assert_eq!(c.map(|x| (x * 255.).round() as u8), [200, 75, 0]);
+    assert_eq!((a * 255.).round() as u8, 128);
+    assert_eq!(f.sample(0), [100., 150., 190.]);
+    let gray = Frame::new(1, 1, Pixels::Gray(vec![100])).unwrap();
+    assert_eq!(
+        v.display_pixel(&gray, Vec2::ZERO).0,
+        View::default().display_pixel(&gray, Vec2::ZERO).0
+    );
+}

@@ -4,22 +4,9 @@ use crate::{
     browser::name,
     ui::{accent, card, muted},
 };
-use egui::{Align2, CursorIcon, Rect, Sense, Ui, UiBuilder};
+use egui::{Align2, Rect, Sense, Ui, UiBuilder};
 
 const GAP: f32 = 18.;
-const HANDLES: [&str; 4] = [
-    "folders-width",
-    "folders-height",
-    "folders-corner",
-    "folders-divider",
-];
-pub fn resizing(ctx: &egui::Context) -> bool {
-    HANDLES.iter().any(|key| {
-        let id = egui::Id::new(*key);
-        ctx.is_being_dragged(id) || ctx.drag_stopped_id() == Some(id)
-    })
-}
-
 struct Layout {
     tree: f32,
     width: f32,
@@ -111,9 +98,11 @@ impl App {
                         ui.horizontal_wrapped(|ui| {
                             ui.spacing_mut().item_spacing.x = 5.;
                             ui.strong("Folders");
-                            if ui.selectable_label(self.nav.tree_pin, "Pin").clicked() {
-                                self.nav.tree_pin ^= true;
-                            }
+                            crate::panel_controls::pin(
+                                ui,
+                                &mut self.nav.tree_pin,
+                                "Keep folders open",
+                            );
                             if ui.button("Browse…").clicked() {
                                 self.pick_folder();
                             }
@@ -283,63 +272,7 @@ impl App {
 
     fn explorer_handles(&mut self, ui: &mut Ui, r: Rect, l: &Layout, grid: bool) {
         let divider = r.left() + 13. + l.tree + GAP * 0.5;
-        let handles = [
-            (
-                r.right_center() - vec2(6., 0.),
-                vec2(11., r.height() - 30.),
-                CursorIcon::ResizeHorizontal,
-            ),
-            (
-                r.center_bottom() - vec2(0., 6.),
-                vec2(r.width() - 30., 11.),
-                CursorIcon::ResizeVertical,
-            ),
-            (
-                r.right_bottom() - vec2(8., 8.),
-                Vec2::splat(16.),
-                CursorIcon::ResizeNwSe,
-            ),
-            (
-                egui::pos2(divider, r.center().y),
-                vec2(12., r.height() - 28.),
-                CursorIcon::ResizeHorizontal,
-            ),
-        ];
-        for (i, (center, sz, cursor)) in
-            handles
-                .into_iter()
-                .enumerate()
-                .take(if grid { 4 } else { 3 })
-        {
-            let grip = Rect::from_center_size(center, sz);
-            let h = ui
-                .interact(grip, egui::Id::new(HANDLES[i]), Sense::click_and_drag())
-                .on_hover_cursor(cursor);
-            let color = if h.hovered() || h.dragged() {
-                accent(ui)
-            } else {
-                muted(ui).gamma_multiply(0.62)
-            };
-            let p = ui.painter();
-            if i == 3 {
-                p.vline(center.x, grip.y_range(), (1., color.gamma_multiply(0.45)));
-            }
-            match i {
-                1 => {
-                    p.hline(center.x - 18. ..=center.x + 18., center.y, (2.5, color));
-                }
-                2 => {
-                    for d in [0., 5.] {
-                        p.line_segment(
-                            [center + vec2(-5. + d, 5.), center + vec2(5., -5. + d)],
-                            (1.5, color),
-                        );
-                    }
-                }
-                _ => {
-                    p.vline(center.x, center.y - 18. ..=center.y + 18., (2.5, color));
-                }
-            }
+        crate::panel_controls::handles(ui, "folders", r, grid.then_some(divider), |i, h| {
             if h.dragged() || h.double_clicked() {
                 let delta = h.drag_delta();
                 let reset = h.double_clicked();
@@ -367,12 +300,11 @@ impl App {
                         }
                     }
                 }
-                ui.ctx().request_repaint();
             }
             if h.drag_stopped() || h.double_clicked() {
                 self.save();
             }
-        }
+        });
     }
 }
 
