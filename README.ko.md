@@ -4,6 +4,7 @@
 <p align="center">
   <a href="#array-view">Array View</a> ·
   <a href="#image-view">Image View</a> ·
+  <a href="LICENSE">Apache 2.0</a> ·
   <a href="#build">Build</a> ·
   <a href="docs/FORMATS.md">Formats</a> ·
   <a href="README.md">English</a>
@@ -11,7 +12,7 @@
 
 **배열에서 패턴을 찾고, 같은 위치의 숫자를 확인하세요.** 파일을 창에 놓으면 이미지와 수치 표, 그래프를 오갈 수 있습니다. Python, MATLAB, 별도 분석 앱 없이 실행합니다.
 
-Windows x64용 소스 빌드를 지원합니다. Apple Silicon용 macOS 빌드는 실험 단계입니다. [라이선스](LICENSE)를 먼저 확인하세요.
+**배포 전 테스트 중** · Windows x64에서 소스 빌드를 테스트했습니다. Apple Silicon Mac에서 Finder 연동, Metal 렌더링과 DMG 설치를 확인한 뒤 배포 파일을 공개할 예정입니다.
 
 ## Array View
 
@@ -23,7 +24,7 @@ MATLAB이나 Python을 실행하지 않고 **MAT · NPY · NPZ · HDF5 · CSV ·
 | **Line · 한 행의 강도 변화** | **Scatter · 2×N 좌표의 분포** |
 | ![단면의 한 행을 따라 표시한 신호](docs/images/array-line.png) | ![두 행을 X와 Y로 사용하는 좌표 121쌍](docs/images/array-scatter.png) |
 
-**직접 열어 보기** · [spiral.mat](https://github.com/kygwow/IVAView/raw/refs/heads/main/docs/examples/spiral.mat) · [profile.csv](https://github.com/kygwow/IVAView/raw/refs/heads/main/docs/examples/profile.csv)
+**직접 열어 보기** · [spiral.mat](docs/examples/spiral.mat) · [profile.csv](docs/examples/profile.csv)
 
 1. 합성 예제 `spiral.mat`에서 `intensity`를 선택합니다. **Image**로 192 × 192 × 5 배열의 단면을 넘기고 **Matrix**에서 행·열 또는 범위를 선택해 복사합니다.
 2. `profile.csv`를 **Line**으로 열면 첫 단면의 한 행을 정규화한 신호가 보입니다. MAT 파일의 `na_design`을 **Scatter**로 열면 두 행이 X와 Y가 됩니다.
@@ -36,16 +37,26 @@ MATLAB이나 Python을 실행하지 않고 **MAT · NPY · NPZ · HDF5 · CSV ·
 
 *합성 데이터의 경계, 중심, 점 신호를 각각 다른 색으로 표시한 모습입니다. 채널을 끄거나 밝기 범위를 바꿔도 원본 픽셀은 그대로 유지됩니다.*
 
-탐색기에서 이미지를 열고 **Tab**을 누르면 히스토그램과 표시 범위, 메타데이터가 나타납니다. 마우스를 왼쪽 가장자리로 옮기면 폴더가, 아래로 옮기면 같은 폴더의 썸네일이 보입니다. 패널을 열어도 보고 있던 지점이 밀리지 않습니다.
+이미지를 열고 **Tab**을 누르면 히스토그램, 표시 범위와 메타데이터를 확인할 수 있습니다. 패널은 이미지 위에 겹쳐 열리므로 보고 있던 위치가 그대로 유지됩니다.
 
-**Ctrl+O**로 ZIP을 열거나 창에 끌어 놓으면 상단 목록과 이전·다음 파일 단축키로 내부 이미지를 탐색할 수 있습니다. 우클릭 메뉴에서 **Edit & save PNG…**를 선택하면 현재 프레임을 드래그로 자르고 회전, 밝기, 대비, 크기를 조절해 새 8비트 PNG로 저장합니다.
-
-| 자료 | 이렇게 살펴보세요 |
+| 작업 | 기본 조작 |
 | --- | --- |
-| 16비트 또는 부동소수점 TIFF | 밝기 범위를 조절해 어두운 구조를 찾고 픽셀값을 확인합니다. |
-| OME-TIFF와 ImageJ 스택 | 단면을 넘겨 봅니다. 지원되는 OME 스택에서는 Z·C·T 축을 탐색하고 채널별 색과 밝기를 조절합니다. |
+| 폴더와 즐겨찾기 | 왼쪽 가장자리에서 폴더 트리를 엽니다. **Favorites → + Current**로 현재 폴더를 추가하고 **Edit**으로 이름과 순서를 바꾸거나 목록에서 삭제합니다. |
+| 파일과 스택 탐색 | **← / →**로 파일을 바꿉니다. 아래쪽 가장자리 또는 **T**로 썸네일을 열면 스택은 여러 장이 겹쳐 보입니다. 휠로 단면을 넘기고 **Space**로 재생합니다. |
+| 16비트·부동소수점 TIFF | **A**로 표시 범위를 자동 조절하고 픽셀을 클릭해 값을 확인합니다. **1**은 원본 배율, **F**는 창에 맞춤입니다. |
+| OME-TIFF·ImageJ | 스택 단면을 탐색합니다. 호환되는 OME-TIFF에서는 Z·C·T 축을 이동하며 채널별 색과 밝기 범위를 정해 합성합니다. |
+| ZIP 내부 이미지 | **Ctrl+O**로 ZIP을 열거나 창에 끌어 놓습니다. 상단 목록 또는 **← / →**로 이미지를 고릅니다. 선택한 항목만 임시로 압축 해제합니다. |
+| 카메라 RAW | Windows에서는 내장 미리보기가 있으면 썸네일에 사용하고, 본 화면에서는 LibRaw로 현상한 이미지를 표시합니다. |
 
-우클릭으로 표시 설정과 리샘플링 커널을 선택합니다. **A**로 표시 범위를 자동 조절하고 **1**로 원본 배율, **F**로 화면 맞춤을 선택합니다. 이미지 디코더와 배열 모듈은 필요한 형식을 열 때 불러옵니다. [조작과 데이터 형식](docs/FORMATS.md)
+**Windows 탐색기 미리보기**는 기본 앱 지정과 별도로 작동합니다. **Settings → General → Auto contrast for TIFF thumbnails**를 켜면 16비트 TIFF의 명암을 조절하고 Windows가 여러 페이지로 인식하는 TIFF에 겹친 표시를 붙입니다. **Settings → File types**에서 파일 연결 후보를 등록한 뒤 Windows에서 기본 앱을 선택하세요.
+
+### 현재 화면을 PNG로 저장하기
+
+우클릭 메뉴에서 **Edit & save PNG…**를 선택하세요. 미리보기에서 드래그로 영역을 자르고 90° 회전, 크기, 밝기와 대비를 조절한 뒤 **Save PNG copy…**로 저장합니다. 현재 단면의 표시 범위, 컬러맵과 투명도를 반영한 채널당 8비트 PNG를 새 파일로 만듭니다. 원본 수치 정밀도, 다른 단면과 과학 메타데이터는 포함되지 않습니다.
+
+![16비트 합성 시험 이미지의 자르기, 크기, 밝기와 대비 조절 화면](docs/images/edit.png)
+
+우클릭으로 리샘플링 커널과 투명 배경을 선택합니다. **Ctrl+,**로 설정을 열면 테마와 키·마우스 동작을 바꿀 수 있습니다. 확장 코덱과 배열 모듈은 필요할 때 불러옵니다. [지원 형식과 제한](docs/FORMATS.md)
 
 ## Build
 
@@ -64,4 +75,8 @@ Apple Silicon Mac에서는 `bash build.sh`를 사용합니다. 실제 Mac의 Fin
 
 [빌드·검증 안내](docs/BUILD.md) · [외부 구성 요소](THIRD_PARTY.md) · [버그 신고](https://github.com/kygwow/IVAView/issues) · [연구실](https://iilab.io/)
 
-업데이트는 **Settings → About → Check for updates** 또는 [Releases](https://github.com/kygwow/IVAView/releases)에서 확인하세요. 공개된 패키지가 없으면 위 방법으로 직접 빌드합니다. 앱은 업데이트를 자동으로 내려받지 않습니다.
+**Settings → About → Check for updates**를 누르면 최신 공개 [릴리스](https://github.com/kygwow/IVAView/releases)를 확인합니다. 자동 확인, 다운로드 및 설치는 하지 않습니다.
+
+## 라이선스
+
+IVA View 자체 코드는 [Apache License 2.0](LICENSE)을 따릅니다. [외부 라이브러리와 코덱](THIRD_PARTY.md)에는 각각의 라이선스가 적용됩니다. 별도 앱인 IVA Analysis는 이 저장소에 포함되지 않습니다.

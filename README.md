@@ -4,6 +4,7 @@
 <p align="center">
   <a href="#array-view">Array View</a> ·
   <a href="#image-view">Image View</a> ·
+  <a href="LICENSE">Apache 2.0</a> ·
   <a href="#build">Build</a> ·
   <a href="docs/FORMATS.md">Formats</a> ·
   <a href="README.ko.md">한국어</a>
@@ -11,7 +12,7 @@
 
 **Find a pattern in an array, then check the numbers behind it.** Drop a file into IVA View to explore slices, inspect values or plot a signal. No MATLAB, Python or companion app is required to run the viewer.
 
-Windows x64 is the primary build target. Apple Silicon support is experimental. See the [license](LICENSE) before use.
+**Pre-release testing** · Source builds have been tested on Windows x64. Downloadable packages are planned after we verify Finder integration, Metal rendering and DMG installation on Apple Silicon.
 
 ## Array View
 
@@ -23,7 +24,7 @@ Open **MAT · NPY · NPZ · HDF5 · CSV · TSV** files without starting MATLAB o
 | **Line · Follow a signal across one row** | **Scatter · Map pairs of coordinates** |
 | ![Normalized intensity profile across the first slice](docs/images/array-line.png) | ![121 pairs of X and Y coordinates from a two-row array](docs/images/array-scatter.png) |
 
-**Try the synthetic examples** · [spiral.mat](https://github.com/kygwow/IVAView/raw/refs/heads/main/docs/examples/spiral.mat) · [profile.csv](https://github.com/kygwow/IVAView/raw/refs/heads/main/docs/examples/profile.csv)
+**Try the synthetic examples** · [spiral.mat](docs/examples/spiral.mat) · [profile.csv](docs/examples/profile.csv)
 
 1. Open `spiral.mat` and select `intensity`. Step through the 192 × 192 × 5 array in **Image**, then switch to **Matrix** to copy a row, column or rectangular selection.
 2. Open `profile.csv` in **Line** to see a normalized row from the first slice. Back in the MAT file, select `na_design` and choose **Scatter** to use its two rows as X and Y.
@@ -36,16 +37,26 @@ Browse nested MATLAB structs and cells, permute axes or switch between amplitude
 
 *Three channels of a synthetic OME-TIFF in IVA View. Toggle a channel or change its display range without rewriting the source pixels.*
 
-Open an image from your file manager. Press **Tab** for the histogram, display range and metadata. Move to the left edge to browse folders or the bottom edge to see neighboring files. Panels float over the image so the feature you were looking at stays in place.
+Press **Tab** to inspect the histogram, display range and metadata. Panels float over the image so the point you are inspecting stays in place.
 
-Open a ZIP with **Ctrl+O** or drop it on the viewer. Select a member in the ZIP bar, or use the usual previous/next file controls. Right-click **Edit & save PNG…** to crop, rotate, adjust brightness and contrast, and resize the displayed frame. Save a new 8-bit PNG copy.
-
-| When you have… | Try this |
+| Task | Default controls |
 | --- | --- |
-| A dim 16-bit or floating-point TIFF | Adjust the visible intensity range and inspect individual pixel values. |
-| An OME-TIFF or ImageJ stack | Step through planes. For compatible OME stacks, navigate Z, C and T and combine color channels. |
+| Browse folders | Move to the left edge. Use **Favorites → + Current** to bookmark the folder and **Edit** to rename, reorder or remove shortcuts. |
+| Navigate files and stacks | Use **← / →** to change files. Move to the bottom edge or press **T** for thumbnails. Layered thumbnails mark stacks. Scroll through planes or press **Space** to play. |
+| Inspect 16-bit and floating-point TIFFs | Press **A** for automatic contrast and click a pixel to read its value. Press **1** for native scale or **F** to fit. |
+| Explore OME-TIFF and ImageJ stacks | Step through planes. For compatible OME-TIFFs, navigate Z, C and T and combine channels with individual colors and display ranges. |
+| Browse a ZIP | Drop the archive or open it with **Ctrl+O**. Pick an image in the top bar or use **← / →**. Only the selected member is extracted to a temporary file. |
+| Preview camera RAW | On Windows, thumbnails use embedded previews when available. The main view shows the image developed with LibRaw. |
 
-Right-click for display and resampling options. Press **A** for automatic contrast, **1** for native pixels or **F** to fit. Optional codecs load when their formats are opened. [Controls and data formats](docs/FORMATS.md)
+**Windows Explorer previews** work independently of default app selection. Enable **Settings → General → Auto contrast for TIFF thumbnails** for contrast-adjusted 16-bit previews and layered thumbnails for TIFFs that Windows recognizes as multi-page. To set a default viewer, register formats in **Settings → File types**, then choose the app in Windows.
+
+### Save the current plane as PNG
+
+Right-click **Edit & save PNG…**. Drag on the preview to crop, rotate in 90° steps, resize or adjust brightness and contrast. **Save PNG copy…** writes a new 8-bit-per-channel PNG with the current display range, color map and transparency. The copy omits original numeric precision, other planes and scientific metadata.
+
+![Crop, resize and tone controls on a synthetic 16-bit test image](docs/images/edit.png)
+
+Right-click to choose a resampling kernel or transparency background. Press **Ctrl+,** for theme and input settings. Extended codecs and array modules load on demand. [Controls, formats and limits](docs/FORMATS.md)
 
 ## Build
 
@@ -64,4 +75,8 @@ On Apple Silicon, use `bash build.sh`. Native testing of Finder integration, Met
 
 [Build and test guide](docs/BUILD.md) · [Third-party components](THIRD_PARTY.md) · [Report a bug](https://github.com/kygwow/IVAView/issues) · [Lab website](https://iilab.io/)
 
-Use **Settings → About → Check for updates** or visit [Releases](https://github.com/kygwow/IVAView/releases) for updates. If no package is listed, build from source as shown above. IVA View does not automatically download updates.
+**Settings → About → Check for updates** checks the latest public [release](https://github.com/kygwow/IVAView/releases) on request. There are no automatic checks, downloads or installations.
+
+## License
+
+IVA View is licensed under the [Apache License 2.0](LICENSE). [Third-party libraries and codecs](THIRD_PARTY.md) retain their respective licenses. The separate IVA Analysis app is outside this repository.

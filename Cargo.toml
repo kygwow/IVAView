@@ -3,6 +3,7 @@ members=["core","mat73","arrays"]
 default-members=[".","core","mat73","arrays"]
 resolver="2"
 [package]
+license = "Apache-2.0"
 name = "iva-view"
 repository = "https://github.com/kygwow/IVAView"
 description = "Desktop viewer for scientific images and multidimensional arrays"
