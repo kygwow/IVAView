@@ -38,6 +38,8 @@ The target is a locally signed disk image. Developer ID signing and notarization
 cargo test --release --locked -p iva-view -p iva-core
 ```
 
+After a Windows build, run `./tools/verify-examples.ps1` on a desktop to open the three bundled samples in seven views. Inspect the captures in `target/example-check/` for clipping, unexpected data and correct XZ scale. This check does not need Python or external samples.
+
 Some integration tests skip their data-dependent checks when fixture directories are unset. To exercise these tests on Windows, first run the full build above. Install [uv](https://docs.astral.sh/uv/) for synthetic fixture generation only, then run the following from the root.
 
 ```powershell
@@ -51,6 +53,12 @@ cargo test --release --locked -p iva-view -p iva-core
 ```
 
 The last two commands require a Windows desktop. They open generated images, check which codec DLLs are loaded and test thumbnail rendering. They do not require registering a thumbnail provider.
+
+## Before publishing source
+
+Run `python tools/check_source.py` from a Git checkout with Python 3.10 or newer (use `python3` on macOS). This checks the tracked file list, bundled examples and local Markdown links. Inspect the full Git history for private data and credentials separately. The manual workflow in `.github/workflows/check.yml` checks builds without publishing artifacts.
+
+To check the Rust viewer and image reader for Apple Silicon on another host, install the target with `rustup target add aarch64-apple-darwin` and run `cargo check --locked --release --target aarch64-apple-darwin -p iva-view -p iva-core`. This does not link or launch the macOS app, build native extensions or test signing.
 
 ## Before a release
 

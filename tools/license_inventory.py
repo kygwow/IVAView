@@ -18,12 +18,18 @@ def inventory(target):
         if not package["source"]:
             continue
         folder = Path(package["manifest_path"]).parent
-        files = {
-            f.name for f in folder.iterdir()
-            if f.is_file() and f.name.lower().startswith(
-                ("license", "licence", "notice", "copyright", "copying", "unlicense")
-            )
-        }
+        # Include vendored notices and fonts in subdirectories, keeping paths
+        # relative to the crate. The report itself never needs local paths.
+        files = set()
+        for f in folder.rglob("*"):
+            if not f.is_file() or f.is_symlink():
+                continue
+            name = f.name.lower()
+            if (name.startswith(("license", "licence", "notice", "copyright", "copying", "unlicense"))
+                    or name in {"ofl.txt", "ufl.txt"}
+                    or name.endswith(("-license.txt", "-license.md"))
+                    or (f.suffix == ".txt" and f.with_suffix(".ttf").is_file())):
+                files.add(f.relative_to(folder).as_posix())
         declared = package["license_file"]
         if declared and (folder / declared).is_file():
             files.add(declared)

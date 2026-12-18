@@ -10,13 +10,13 @@
   <a href="README.ko.md">한국어</a>
 </p>
 
-**Find a pattern in an array, then check the numbers behind it.** Drop a file into IVA View to explore slices, inspect values or plot a signal. No MATLAB, Python or companion app is required to run the viewer.
+Open a 16-bit image, step through a microscope stack, or inspect a MATLAB array as an image, matrix or plot. IVA View runs locally without MATLAB, Python or a companion app.
 
-**Pre-release testing** · Source builds have been tested on Windows x64. Downloadable packages are planned after we verify Finder integration, Metal rendering and DMG installation on Apple Silicon.
+**Available from source** · [Build on Windows x64](docs/BUILD.md) to try the viewer. There is no installer yet. Apple Silicon support is experimental. Native Mac testing is planned before binary releases.
 
 ## Array View
 
-Open **MAT · NPY · NPZ · HDF5 · CSV · TSV** files without starting MATLAB or Python. Press **M** to browse variables, select an array and choose how to read it.
+Open **MAT · NPY · NPZ · HDF5 · CSV · TSV** files without starting MATLAB or Python. Press **M** to browse variables, select an array and choose how to read it. Drag the lower-right corner to resize the workspace.
 
 | Image · Explore a slice in color | Matrix · Read the same slice as numbers |
 | --- | --- |
@@ -33,13 +33,13 @@ Browse nested MATLAB structs and cells, permute axes or switch between amplitude
 
 ## Image View
 
-**[Try the RGB + Z + T stack](docs/examples/orbit-rgb.ome.tif)** · 320 × 320 · 16 bits per color · 7 depths × 6 time points. The synthetic Orbit example opens in color. Press **Tab** and move **Z** to focus on different strands. Hold Z fixed and move **T** to see the pattern rotate. The wheel steps through all 42 planes. Choose **Display → Permute** for XZ or YZ sections at the same time point. Compare **Pixels** and **Physical** in XZ using the synthetic spacing of 0.25 × 0.25 × 5 µm. Edit the values under **Spacing**. Click the wheel to toggle fullscreen.
+[Open the Orbit example](docs/examples/orbit-rgb.ome.tif) · 16-bit RGB · 320 × 320 · 7 depths × 6 time points
 
-![IVA View displaying a synthetic three-channel OME-TIFF with additive color and a histogram](docs/images/view.png)
+![Orbit in IVA View with depth, time, RGB balance and a histogram](docs/images/view.png)
 
-*Three channels of a synthetic OME-TIFF in IVA View. Toggle a channel or change its display range without rewriting the source pixels.*
-
-Hover at the right edge to open **Display**. Press **Tab** to pin or unpin it. Scientific stacks and arrays open with detailed controls. For an ordinary RGB photo, choose **Expand** for RGB balance, histogram, range and metadata. Drag the right edge, bottom edge or corner of **Array Workspace** to resize it. Panels float over the image so the point you are inspecting stays in place.
+1. Press **Tab** to pin **Display**. Move **Z** to focus on different strands and **T** to rotate the pattern. Adjust **RGB balance** without changing the source data.
+2. Choose **Permute → XZ** and switch from **Pixels** to **Physical**. The synthetic voxel spacing is 0.25 × 0.25 × 5 µm, so one Z step appears 20 times taller than one X step. Use **Spacing** to enter missing values.
+3. Hover at the right edge to reopen **Display**. Choose **Expand** for detailed controls on ordinary photos. Drag the lower grip to resize the panel. Click the mouse wheel to toggle fullscreen.
 
 | Task | Default controls |
 | --- | --- |
@@ -75,9 +75,13 @@ The first build downloads and verifies external codec archives. Keep `Codecs/` a
 
 On Apple Silicon, use `bash build.sh`. Native testing of Finder integration, Metal rendering and DMG packaging is pending.
 
-[Build and test guide](docs/BUILD.md) · [Third-party components](THIRD_PARTY.md) · [Report a bug](https://github.com/kygwow/IVAView/issues) · [Lab website](https://iilab.io/)
+[Build and test guide](docs/BUILD.md) · [Third-party components](THIRD_PARTY.md) · [Lab website](https://iilab.io/)
 
 **Settings → About → Check for updates** checks the latest public [release](https://github.com/kygwow/IVAView/releases) on request. There are no automatic checks, downloads or installations.
+
+## Feedback and privacy
+
+[Report a problem](https://github.com/kygwow/IVAView/issues/new/choose) with your OS, build and steps to reproduce it. Use a synthetic example if you can. Check screenshots and [local logs](docs/FORMATS.md#diagnostics-and-updates) for names, paths and unpublished data before sharing. The viewer does not upload reports automatically.
 
 ## License
 

@@ -11,6 +11,8 @@
 .idea/
 .env
 .env.*
+*.dmp
+*.pdb
 *.pfx
 *.pem
 *.key

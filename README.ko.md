@@ -10,13 +10,13 @@
   <a href="README.md">English</a>
 </p>
 
-**배열에서 패턴을 찾고, 같은 위치의 숫자를 확인하세요.** 파일을 창에 놓으면 이미지와 수치 표, 그래프를 오갈 수 있습니다. Python, MATLAB, 별도 분석 앱 없이 실행합니다.
+16비트 이미지와 현미경 스택을 열고, MATLAB 배열을 이미지·행렬·그래프로 살펴보세요. MATLAB이나 Python, 별도 분석 앱 없이 내 컴퓨터에서 실행할 수 있습니다.
 
-**배포 전 테스트 중** · Windows x64에서 소스 빌드를 테스트했습니다. Apple Silicon Mac에서 Finder 연동, Metal 렌더링과 DMG 설치를 확인한 뒤 배포 파일을 공개할 예정입니다.
+**소스 빌드 안내** · [Windows x64 빌드 안내](docs/BUILD.md)에 따라 직접 실행할 수 있습니다. 아직 설치 파일은 없습니다. Apple Silicon 지원은 실험 단계이며 실제 Mac에서 검증한 뒤 배포 파일을 공개할 예정입니다.
 
 ## Array View
 
-MATLAB이나 Python을 실행하지 않고 **MAT · NPY · NPZ · HDF5 · CSV · TSV** 파일을 엽니다. **M**으로 변수 목록을 열고, 관심 있는 배열을 선택해 네 가지 보기로 살펴보세요.
+MATLAB이나 Python을 실행하지 않고 **MAT · NPY · NPZ · HDF5 · CSV · TSV** 파일을 엽니다. **M**으로 변수 목록을 열고, 관심 있는 배열을 선택해 네 가지 보기로 살펴보세요. 오른쪽 아래 모서리를 드래그하면 작업 공간의 크기를 조절할 수 있습니다.
 
 | Image · 색으로 보는 단면 | Matrix · 같은 단면의 원본 수치 |
 | --- | --- |
@@ -33,13 +33,13 @@ MATLAB이나 Python을 실행하지 않고 **MAT · NPY · NPZ · HDF5 · CSV ·
 
 ## Image View
 
-**[RGB + Z + T 스택 예제 열기](docs/examples/orbit-rgb.ome.tif)** · 320 × 320 · 색상당 16비트 · 깊이 7단면 × 시간 6시점. 합성 데이터 Orbit을 열면 바로 컬러로 보입니다. **Tab**을 누르고 **Z**를 움직여 초점이 맞는 가닥을 찾아보세요. 같은 깊이에서 **T**를 바꾸면 패턴이 회전합니다. 휠로 총 42장을 순서대로 넘길 수 있습니다. **Display → Permute**에서 XZ나 YZ를 선택하면 같은 시간의 세로 단면을 볼 수 있습니다. 예제의 합성 복셀 간격은 X·Y 0.25 µm, Z 5 µm입니다. XZ에서 **Pixels**와 **Physical**을 번갈아 선택해 비율을 비교하세요. **Spacing**에서 간격을 직접 입력할 수 있습니다. 휠 버튼을 클릭하면 전체 화면으로 전환합니다.
+[Orbit 예제 열기](docs/examples/orbit-rgb.ome.tif) · 16비트 RGB · 320 × 320 · 깊이 7단면 × 시간 6시점
 
-![IVA View에서 3채널 합성 OME-TIFF를 열고 색상과 히스토그램을 확인하는 화면](docs/images/view.png)
+![Orbit 예제에서 깊이, 시간, RGB 배율과 히스토그램을 표시한 화면](docs/images/view.png)
 
-*합성 데이터의 경계, 중심, 점 신호를 각각 다른 색으로 표시한 모습입니다. 채널을 끄거나 밝기 범위를 바꿔도 원본 픽셀은 그대로 유지됩니다.*
-
-오른쪽 가장자리에 마우스를 올리면 **Display**가 열리고 **Tab**으로 고정하거나 해제할 수 있습니다. 과학용 스택과 배열은 상세 설정이 기본입니다. 일반 RGB 사진에서는 **Expand**를 누르면 RGB 배율, 히스토그램, 표시 범위와 메타데이터가 나옵니다. **Array Workspace**의 오른쪽, 아래쪽 또는 모서리를 드래그하면 크기를 조절할 수 있습니다. 패널은 이미지 위에 겹쳐 열리므로 보고 있던 위치가 그대로 유지됩니다.
+1. **Tab**으로 **Display**를 고정하세요. **Z**를 움직이면 초점이 맞는 가닥이 바뀌고 **T**를 움직이면 패턴이 회전합니다. **RGB balance**로 원본을 유지한 채 색상 비율을 조절합니다.
+2. **Permute → XZ**를 선택하고 **Pixels**에서 **Physical**로 전환하세요. 예제의 합성 복셀 간격은 0.25 × 0.25 × 5 µm이므로 Z 한 칸이 X 한 칸보다 20배 길게 보입니다. 누락된 간격은 **Spacing**에서 직접 입력합니다.
+3. 오른쪽 가장자리에 마우스를 올리면 **Display**가 다시 열립니다. 일반 사진에서는 **Expand**로 상세 설정을 열 수 있습니다. 아래쪽 손잡이로 패널 높이를 바꾸고 휠 버튼을 클릭해 전체 화면으로 전환하세요.
 
 | 작업 | 기본 조작 |
 | --- | --- |
@@ -75,9 +75,13 @@ Set-Location IVAView
 
 Apple Silicon Mac에서는 `bash build.sh`를 사용합니다. 실제 Mac의 Finder, Metal 및 DMG 동작은 검증이 남아 있습니다.
 
-[빌드·검증 안내](docs/BUILD.md) · [외부 구성 요소](THIRD_PARTY.md) · [버그 신고](https://github.com/kygwow/IVAView/issues) · [연구실](https://iilab.io/)
+[빌드·검증 안내](docs/BUILD.md) · [외부 구성 요소](THIRD_PARTY.md) · [연구실](https://iilab.io/)
 
 **Settings → About → Check for updates**를 누르면 최신 공개 [릴리스](https://github.com/kygwow/IVAView/releases)를 확인합니다. 자동 확인, 다운로드 및 설치는 하지 않습니다.
+
+## 피드백과 개인정보
+
+[문제 신고](https://github.com/kygwow/IVAView/issues/new/choose) 시 운영체제, 빌드 버전, 재현 순서를 알려주세요. 가능하면 합성 예제를 사용하세요. 화면 캡처와 [로컬 로그](docs/FORMATS.md#diagnostics-and-updates)에 이름, 경로, 미공개 연구 데이터가 남아 있는지 확인한 뒤 공유하세요. 앱은 오류 보고서를 자동 전송하지 않습니다.
 
 ## 라이선스
 
