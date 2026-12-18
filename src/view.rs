@@ -3,6 +3,8 @@ use egui::Vec2;
 pub const FILTERS: [&str; 5] = ["Nearest", "Bilinear", "Bicubic", "Magic M3", "Lanczos 3"];
 #[derive(Clone)]
 pub struct View {
+    /// Vertical / horizontal sample pitch before rotation.
+    pub aspect: f32,
     pub rgb: [f32; 3],
     pub turns: u8,
     pub flip: [bool; 2],
@@ -18,6 +20,7 @@ pub struct View {
 impl Default for View {
     fn default() -> Self {
         Self {
+            aspect: 1.,
             rgb: [1.; 3],
             turns: 0,
             flip: [false; 2],
@@ -37,18 +40,33 @@ impl View {
         self.zoom = 1.;
         self.pan = Vec2::ZERO;
     }
+    fn stretch(&self) -> Vec2 {
+        if self.turns % 2 == 0 {
+            Vec2::new(1., self.aspect)
+        } else {
+            Vec2::new(self.aspect, 1.)
+        }
+    }
+    pub fn image_point(&self, f: &Frame, size: Vec2, screen: Vec2) -> Vec2 {
+        let p = self.params(f, size);
+        (screen - Vec2::new(p[0], p[1])) / Vec2::new(p[2], p[15])
+    }
     pub fn scale(&self, f: &Frame, size: Vec2) -> f32 {
-        let d = self.dim(f);
+        let d = self.dim(f) * self.stretch();
         (size.x / d.x).min(size.y / d.y) * self.zoom
     }
     pub fn params(&self, f: &Frame, size: Vec2) -> [f32; 16] {
-        let s = self.scale(f, size);
+        let s = self.stretch() * self.scale(f, size);
         let o = (size - self.dim(f) * s) * 0.5 + self.pan;
         [
             o.x,
             o.y,
-            s,
-            if s == 1. { 0. } else { self.filter as f32 },
+            s.x,
+            if s == Vec2::splat(1.) {
+                0.
+            } else {
+                self.filter as f32
+            },
             self.range[0],
             self.range[1],
             self.gamma,
@@ -60,7 +78,7 @@ impl View {
             self.rgb[0],
             self.rgb[1],
             self.rgb[2],
-            0.,
+            s.y,
         ]
     }
     pub fn dim(&self, f: &Frame) -> Vec2 {
@@ -182,7 +200,7 @@ pub fn preview(
     v: &View,
     background: crate::prefs::Background,
 ) {
-    let [ox, oy, s, _, lo, hi, ..] = v.params(f, Vec2::new(w as f32, h as f32));
+    let [ox, oy, s, _, lo, hi, .., sy] = v.params(f, Vec2::new(w as f32, h as f32));
     dst.fill(0x0c0f15);
     let gain = 255. / (hi - lo);
     let xs: Vec<_> = (0..w)
@@ -202,7 +220,7 @@ pub fn preview(
         None
     };
     for y in 0..h {
-        let b = (y as f32 + 0.5 - oy) / s;
+        let b = (y as f32 + 0.5 - oy) / sy;
         if b < 0. || b >= f.h as f32 {
             continue;
         }

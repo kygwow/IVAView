@@ -55,7 +55,7 @@ enum Msg {
     Instance(wgpu::Instance),
     Gpu(Box<Result<Gpu, String>>),
     Frame(u64, usize, u64, Arc<Frame>, f64),
-    Count(u64, usize, Option<data::science::Layout>),
+    Count(u64, usize, Option<data::science::Layout>, [Option<f32>; 3]),
     Error(u64, Option<u64>, String),
     Wake,
 }
@@ -156,6 +156,7 @@ impl App {
             self.view.palette = old.old_palette;
         }
         self.sci = Default::default();
+        self.view.aspect = 1.;
         self.tools.loading.begin(Instant::now());
         diagnostics::path("open image", &path);
         self.file = path.clone();
@@ -222,7 +223,7 @@ impl App {
                 st.budget = budget;
                 let _ = proxy.send_event(Msg::Frame(id, 0, 0, st.get(0)?, 0.));
                 st.index()?;
-                let _ = proxy.send_event(Msg::Count(id, st.count, st.layout.clone()));
+                let _ = proxy.send_event(Msg::Count(id, st.count, st.layout.clone(), st.spacing));
                 while let Ok(i) = rx.recv() {
                     let (page, ticket, mix, _, plane) = rx.try_iter().last().unwrap_or(i);
                     let result = st.section(plane, page, mix.as_deref(), || {
@@ -788,7 +789,8 @@ impl ApplicationHandler<Msg> for App {
                     return;
                 }
             }
-            Msg::Count(id, n, layout) if id == self.generation => {
+            Msg::Count(id, n, layout, spacing) if id == self.generation => {
+                self.sci.voxels.load(spacing);
                 if let Some(f) = &self.frame {
                     self.sci.dims = [
                         f.w as usize,
@@ -829,7 +831,14 @@ impl ApplicationHandler<Msg> for App {
             _ => return,
         }
         if let Some(path) = std::env::var_os("IVA_SMOKE") {
-            if std::env::var("IVA_PANEL").as_deref() == Ok("stack-xz") {
+            if matches!(
+                std::env::var("IVA_PANEL").as_deref(),
+                Ok("stack-xz" | "physical-xz")
+            ) {
+                if std::env::var("IVA_PANEL").as_deref() == Ok("physical-xz") {
+                    self.sci.voxels.physical = true;
+                    self.sci.voxels.editing = true;
+                }
                 if self.sci.dims[2] < 2 {
                     return;
                 }
@@ -1199,6 +1208,23 @@ impl App {
             draw(self, center, None, Some(true));
             draw(self, center, None, Some(false));
             assert!(!self.inspector && !self.tools.display_hover);
+            self.inspector = true;
+            for (dpi, size) in [
+                (1., vec2(680., 410.)),
+                (1.5, vec2(800., 500.)),
+                (2., vec2(480., 350.)),
+            ] {
+                ctx.set_pixels_per_point(dpi);
+                for _ in 0..3 {
+                    let input = egui::RawInput {
+                        screen_rect: Some(Rect::from_min_size(Pos2::ZERO, size)),
+                        ..Default::default()
+                    };
+                    let _ = ctx.run(input, |c| self.ui(c, &win));
+                }
+                assert!(self.tools.display_bounds.unwrap().bottom() <= size.y);
+            }
+            self.inspector = false;
             return;
         }
         let bounds = |app: &App| app.mat.as_ref().unwrap().bounds.unwrap();

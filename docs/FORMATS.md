@@ -37,9 +37,13 @@ For color images, each RGB multiplier ranges from 0 to 200%. The same balance ap
 
 The expanded **Display** panel has a height grip at the bottom. Drag it to resize or double-click to restore automatic height.
 
-For uniform stacks with multiple Z slices, choose **Display → Permute**. The first letter is horizontal and the second vertical. XY and YX step through Z, XZ and ZX through Y, YZ and ZY through X. The viewer remembers each slice position and keeps C and T independent. Sections use sample spacing in pixels with no physical aspect correction. XZ and YZ read the required row or column from every Z plane at the selected time, so uncached stacks may take longer. Timed animations use their original playback order.
+For uniform stacks with multiple Z slices, choose **Display → Permute**. The first letter is horizontal and the second vertical. XY and YX step through Z, XZ and ZX through Y, YZ and ZY through X. The viewer remembers each slice position and keeps C and T independent. Sections default to square pixels. XZ and YZ read the required row or column from every Z plane at the selected time, so uncached stacks may take longer. Timed animations use their original playback order.
 
 Drag the right or bottom handle of **Array Workspace** to resize one dimension, or the corner for both. Double-click a handle to restore its default size.
+
+**Pixels** shows square samples. **Physical** uses the two displayed axes of the voxel spacing. For example, in XZ with X = 0.25 µm and Z = 5 µm, each sample is 20 times taller than it is wide. Use **Spacing** to inspect or edit X, Y and Z in micrometres. **Reset** restores the values from the file. Missing or invalid values on a displayed axis leave the view in pixels with a warning. Manual values apply to the current file only. This is display geometry only. Probes, clipboard and PNG export use the original pixel grid.
+
+IVA View reads OME PhysicalSizeX/Y/Z with their length units and ImageJ spacing and unit with TIFF X/Y resolution. Plain TIFF resolution requires an explicit length unit. Check that resolution describes sample spacing before using it for microscopy. Print resolution may be unrelated.
 
 [Orbit](examples/orbit-rgb.ome.tif) is a synthetic 16-bit RGB OME-TIFF. One TIFF page contains one interleaved RGB plane. IVA View exposes Z and T for this layout (one OME Channel with three samples per pixel). The example has six time points with seven depths each. Pages 1 and 8 show the same depth at different times. Use **Tab** to change either axis independently. Rebuild it with `uv run tools/fixtures/rgb_zt.py`.
 

@@ -36,16 +36,17 @@ fn weight(d:f32)->f32 {
 fn filtered(pos:vec2f,size:vec2i)->vec4f{
     if p.mode==0. {return read_pixel(clamp(vec2i(pos),vec2i(0),size-1));}
     let center=clamp(pos-0.5,vec2f(0.),vec2f(size-1));
-    let factor=clamp(p.scale,0.33333334,1.);
-    let radius=select(select(select(3.,1.5,p.mode==3.),2.,p.mode==2.),1.,p.mode==1.)/factor;
+    let pitch=vec2f(p.scale,p.gain.w);
+    let factor=clamp(select(pitch,pitch.yx,(u32(p.pad.x)&1u)!=0u),vec2f(0.33333334),vec2f(1.));
+    let radius=select(select(select(3.,1.5,p.mode==3.),2.,p.mode==2.),1.,p.mode==1.) * (vec2f(1.)/factor);
     let start=max(vec2i(0),vec2i(floor(center-radius))+1);
     let end=min(size,vec2i(ceil(center+radius)));
     var total=vec4f(0.);
     var norm=0.;
     for(var y=start.y;y<end.y;y++){
-        let wy=weight((f32(y)-center.y)*factor);
+        let wy=weight((f32(y)-center.y)*factor.y);
         for(var x=start.x;x<end.x;x++){
-            let w=wy*weight((f32(x)-center.x)*factor);
+            let w=wy*weight((f32(x)-center.x)*factor.x);
             if abs(w)>0.0000001 {
                 var sample=read_pixel(vec2i(x,y));
                 // Filter premultiplied color so invisible RGB cannot bleed across edges.
@@ -62,7 +63,7 @@ fn filtered(pos:vec2f,size:vec2i)->vec4f{
     return total/norm;
 }
 @fragment fn fs(@builtin(position) screen:vec4f)->@location(0) vec4f {
-    var pos=(screen.xy-p.origin)/p.scale;
+    var pos=(screen.xy-p.origin)/vec2f(p.scale,p.gain.w);
     let size=vec2i(textureDimensions(image));
     let flags=u32(p.pad.x);
     let rot=flags&3u;

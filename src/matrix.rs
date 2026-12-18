@@ -153,8 +153,8 @@ impl View {
         if self.flip[1] {
             q.y = d.y - q.y;
         }
-        let [ox, oy, scale, ..] = self.params(f, sz);
-        q * scale + vec2(ox, oy)
+        let [ox, oy, scale, .., sy] = self.params(f, sz);
+        q * vec2(scale, sy) + vec2(ox, oy)
     }
 }
 

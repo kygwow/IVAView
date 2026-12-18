@@ -101,6 +101,10 @@ impl App {
             .show(ctx, |ui| {
                 let panel = card(ctx).inner_margin(12).show(ui, |ui| {
                     ui.set_width(268.);
+                    // set_max_height resets egui's cursor. Size the area before the fixed header.
+                    if expanded {
+                        ui.set_max_height(height + 90.);
+                    }
                     ui.horizontal(|ui| {
                         ui.strong("Display");
                         if crate::panel_controls::pin(
@@ -134,11 +138,7 @@ impl App {
                     let ink = ui.visuals().text_color();
                     ui.visuals_mut().widgets.inactive.fg_stroke = egui::Stroke::new(1.7_f32, ink);
 
-                    // A floating Area inherits the previous frame's height. Give an expanded
-                    // scroller room to grow after a compact view or a resize.
-                    if expanded {
-                        ui.set_max_height(ui.cursor().top() - ui.min_rect().top() + height);
-                    }
+                    let header_end = ui.min_rect().bottom();
                     let scroll = egui::ScrollArea::vertical()
                         .id_salt(("display-controls", expanded))
                         .max_height(height)
@@ -166,6 +166,9 @@ impl App {
                             ui.add_space(12.);
                         });
                     content_top = scroll.inner_rect.top();
+                    if content_top < header_end && std::env::var_os("IVA_SMOKE").is_some() {
+                        panic!("Display controls overlap the header");
+                    }
                 });
                 if expanded {
                     let r = panel.response.rect;
@@ -191,12 +194,15 @@ impl App {
     fn reset_display(&mut self, f: &Frame) {
         self.tools.auto = false;
         self.view = View {
+            aspect: self.view.aspect,
             range: f.auto,
             ..Default::default()
         };
     }
     fn settings(&mut self, ui: &mut egui::Ui, f: &Arc<Frame>) {
         ui.set_width(250.);
+        ui.spacing_mut().item_spacing.y = 5.;
+        ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Wrap);
         if self.mat.is_some() {
             if ui.button("Array workspace   ·   M").clicked() {
                 self.toggle_workspace();
@@ -250,7 +256,7 @@ impl App {
         let min = old[0].min(f.bounds[0]);
         let max = old[1].max(f.bounds[1]);
         let speed = (max - min) / 500.;
-        ui.spacing_mut().slider_width = 132.;
+        ui.spacing_mut().slider_width = 115.;
         for (i, label) in ["Low", "High"].into_iter().enumerate() {
             let slider = Slider::new(&mut v.range[i], min..=max)
                 .clamping(if self.mat.is_some() {
@@ -322,7 +328,7 @@ impl App {
         ui.add_space(10.);
         ui.separator();
         ui.collapsing("Metadata", |ui| {
-            ui.label(self.file.to_string_lossy());
+            ui.add(egui::Label::new(self.file.to_string_lossy()).wrap());
             ui.label(format!(
                 "{} × {}  ·  {}  ·  {}/{}",
                 f.w,
@@ -332,7 +338,8 @@ impl App {
                 self.count
             ));
             for (key, value) in &f.tags {
-                ui.label(format!("{key}   {value}"));
+                ui.strong(*key);
+                ui.add(egui::Label::new(value).wrap());
             }
         });
         if ui.button("Reset display").clicked() {
@@ -535,12 +542,12 @@ impl App {
                 let response = ui.allocate_rect(ui.max_rect(), Sense::click_and_drag());
                 if response.clicked() && !response.double_clicked() {
                     if let Some(p) = response.interact_pointer_pos() {
-                        let [x, y, s, ..] = self.view.params(&f, sz);
                         if let Some(m) = &mut self.mat {
                             m.range = None;
                         }
-                        self.tools.point =
-                            self.view.source(&f, (p.to_vec2() * dpi - vec2(x, y)) / s);
+                        self.tools.point = self
+                            .view
+                            .source(&f, self.view.image_point(&f, sz, p.to_vec2() * dpi));
                     }
                 }
                 if response.double_clicked() {
@@ -703,7 +710,7 @@ impl App {
             let info = format!(
                 "{:.0}%    {}",
                 scale * 100.,
-                if scale == 1. {
+                if scale == 1. && self.view.aspect == 1. {
                     "Original pixels"
                 } else {
                     FILTERS[self.view.filter]
@@ -711,8 +718,7 @@ impl App {
             );
             let mut pixel = None;
             if let Some(p) = pointer {
-                let [x, y, s, ..] = self.view.params(&f, sz);
-                let q = (p.to_vec2() * dpi - vec2(x, y)) / s;
+                let q = self.view.image_point(&f, sz, p.to_vec2() * dpi);
                 if let Some(i) = self.view.source(&f, q) {
                     let (x, y) = (i % f.w as usize, i / f.w as usize);
                     let rgb = f.sample(i);

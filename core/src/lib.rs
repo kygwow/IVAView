@@ -8,6 +8,7 @@ mod formats;
 pub mod preview;
 pub mod reslice;
 pub mod science;
+mod spacing;
 pub use formats::*;
 #[cfg(not(windows))]
 mod portable;
@@ -179,6 +180,7 @@ fn tiff_frame(d: &mut Tif) -> Result<Frame> {
     Ok(frame)
 }
 pub struct Stack {
+    pub spacing: [Option<f32>; 3],
     pub layout: Option<science::Layout>,
     reader: Option<Reader>,
     indexed: bool,
@@ -195,6 +197,7 @@ impl Stack {
         let mut reader = None;
         let mut count = 1;
         let mut layout = None;
+        let mut spacing = [None; 3];
         let ext = path
             .extension()
             .unwrap_or_default()
@@ -203,8 +206,12 @@ impl Stack {
         let (decoder, frame) = if matches!(ext.as_str(), "tif" | "tiff") {
             let mut d = Decoder::new(BufReader::new(File::open(path)?))?;
             let f = tiff_frame(&mut d)?;
+            let description = d
+                .get_tag_ascii_string(tiff::tags::Tag::ImageDescription)
+                .ok();
+            spacing = spacing::read(&mut d, description.as_deref().unwrap_or_default());
             if f.scalar() || f.packed_rgb {
-                if let Ok(desc) = d.get_tag_ascii_string(tiff::tags::Tag::ImageDescription) {
+                if let Some(desc) = description {
                     layout = if f.scalar() {
                         science::Layout::parse(&desc, f.w, f.h)
                     } else {
@@ -252,6 +259,7 @@ impl Stack {
             (None, Frame::new(w, h, pixels)?)
         };
         let mut stack = Self {
+            spacing,
             decoder,
             count,
             layout,

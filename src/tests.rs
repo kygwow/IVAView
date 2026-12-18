@@ -454,17 +454,19 @@ fn probe_roundtrip_at_all_orientations() {
     let size = vec2(790., 531.);
     for turns in 0..4 {
         for flip in [[true, false], [false, true], [true, true], [false, false]] {
-            let v = View {
-                turns,
-                flip,
-                zoom: 2.3,
-                pan: vec2(-39., 25.),
-                ..Default::default()
-            };
-            let [x, y, s, ..] = v.params(&f, size);
-            for i in 0..45 {
-                let q = (v.pixel_center(&f, i, size) - vec2(x, y)) / s;
-                assert_eq!(v.source(&f, q), Some(i));
+            for aspect in [1., 20., 0.05] {
+                let v = View {
+                    aspect,
+                    turns,
+                    flip,
+                    zoom: 2.3,
+                    pan: vec2(-39., 25.),
+                    ..Default::default()
+                };
+                for i in 0..45 {
+                    let q = v.image_point(&f, size, v.pixel_center(&f, i, size));
+                    assert_eq!(v.source(&f, q), Some(i));
+                }
             }
         }
     }
@@ -633,6 +635,7 @@ fn orbit_rgb_depth_and_time_match_source_samples() {
     let path =
         std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("docs/examples/orbit-rgb.ome.tif");
     let mut stack = Stack::open(&path).unwrap();
+    assert_eq!(stack.spacing, [Some(0.25), Some(0.25), Some(5.)]);
     let axes = stack.layout.clone().unwrap();
     assert_eq!((axes.z, axes.c, axes.t, stack.count), (7, 1, 6, 42));
     // Reference samples are read independently from the TZYXS array with tifffile.

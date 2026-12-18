@@ -11,6 +11,7 @@ pub type Request = (
 );
 #[derive(Default)]
 pub struct Science {
+    pub voxels: Voxels,
     pub plane: Plane,
     pub dims: [usize; 3],
     pub cursor: [usize; 3],
@@ -108,6 +109,7 @@ impl App {
         self.page = (t * s.dims[axis] + s.cursor[axis]) * c + self.page % c;
         self.shown = self.page;
         s.plane = plane;
+        self.view.aspect = s.voxels.aspect(plane).unwrap_or(1.);
         s.recent.clear();
         self.view.fit();
         self.playing = false;
@@ -132,6 +134,12 @@ impl App {
                 });
         });
         self.permute_stack(plane);
+        self.sci.voxels.controls(ui, plane);
+        let aspect = self.sci.voxels.aspect(plane).unwrap_or(1.);
+        if self.view.aspect != aspect {
+            self.view.aspect = aspect;
+            self.view.fit();
+        }
         if self.sci.axes.is_none() {
             let mut slice = self.page + 1;
             if ui
@@ -190,7 +198,9 @@ impl App {
                 for (i, ch) in l.channels.iter_mut().enumerate() {
                     ui.push_id(i, |ui| {
                         ui.horizontal(|ui| {
-                            changed |= ui.checkbox(&mut ch.enabled, &ch.name).changed();
+                            changed |= ui.checkbox(&mut ch.enabled, "").changed();
+                            ui.add_sized([108., 20.], egui::Label::new(&ch.name).truncate())
+                                .on_hover_text(&ch.name);
                             changed |= ui.color_edit_button_srgb(&mut ch.color).changed();
                             let mut auto = ch.range.is_none();
                             if ui.checkbox(&mut auto, "Auto").changed() {
@@ -201,7 +211,7 @@ impl App {
                         if let Some(r) = &mut ch.range {
                             let prev = *r;
                             let speed = ((r[1] - r[0]) / 500.).max(1e-7) as f64;
-                            ui.horizontal(|ui| {
+                            ui.horizontal_wrapped(|ui| {
                                 ui.label("Low");
                                 ui.add(egui::DragValue::new(&mut r[0]).speed(speed));
                                 ui.label("High");
@@ -242,4 +252,105 @@ fn axis_label(p: Plane) -> &'static str {
 }
 fn plane_label(p: Plane) -> String {
     format!("{p:?}    /    {} slices", axis_label(p))
+}
+
+#[derive(Default)]
+pub struct Voxels {
+    original: [Option<f32>; 3],
+    values: [String; 3],
+    pub physical: bool,
+    pub editing: bool,
+}
+impl Voxels {
+    pub fn load(&mut self, spacing: [Option<f32>; 3]) {
+        self.original = spacing;
+        self.values = spacing.map(|v| v.map(|x| x.to_string()).unwrap_or_default());
+    }
+    fn pitch(&self, i: usize) -> Option<f32> {
+        self.values[i]
+            .trim()
+            .parse::<f32>()
+            .ok()
+            .filter(|v| v.is_finite() && *v > 0.)
+    }
+    fn aspect(&self, p: Plane) -> Option<f32> {
+        if !self.physical {
+            return Some(1.);
+        }
+        let [x, y, _] = p.axes();
+        let r = self.pitch(y)? / self.pitch(x)?;
+        (r.is_finite() && r > 0.).then_some(r)
+    }
+    fn controls(&mut self, ui: &mut egui::Ui, p: Plane) {
+        ui.horizontal(|ui| {
+            ui.selectable_value(&mut self.physical, false, "Pixels");
+            if ui
+                .selectable_value(&mut self.physical, true, "Physical")
+                .clicked()
+                && self.aspect(p).is_none()
+            {
+                self.editing = true;
+            }
+            ui.toggle_value(&mut self.editing, "Spacing");
+        });
+        if self.editing {
+            ui.horizontal(|ui| {
+                ui.label("Voxel spacing (µm)");
+                if ui
+                    .small_button("Reset")
+                    .on_hover_text("Restore file metadata")
+                    .clicked()
+                {
+                    self.load(self.original);
+                }
+            });
+            ui.columns(3, |cols| {
+                for (i, col) in cols.iter_mut().enumerate() {
+                    col.label(["X", "Y", "Z"][i]);
+                    col.add(
+                        egui::TextEdit::singleline(&mut self.values[i])
+                            .desired_width(60.)
+                            .hint_text("—")
+                            .char_limit(18),
+                    );
+                }
+            });
+        }
+        if self.physical {
+            let [x, y, _] = p.axes();
+            if let Some(ratio) = self.aspect(p) {
+                ui.small(format!(
+                    "{} × {} µm   ·   1 : {:.4}",
+                    self.values[x], self.values[y], ratio
+                ));
+            } else {
+                let missing = [x, y]
+                    .into_iter()
+                    .filter(|&i| self.pitch(i).is_none())
+                    .map(|i| ["X", "Y", "Z"][i])
+                    .collect::<Vec<_>>()
+                    .join(", ");
+                ui.colored_label(
+                    crate::ui::accent(ui),
+                    format!("Using pixels. Enter positive spacing for {missing}."),
+                );
+            }
+        }
+    }
+}
+#[test]
+fn manual_spacing_and_missing_axes() {
+    let mut v = Voxels::default();
+    v.load([Some(0.25), Some(0.5), None]);
+    assert_eq!(v.aspect(Plane::XY), Some(1.));
+    v.physical = true;
+    assert_eq!(v.aspect(Plane::XY), Some(2.));
+    assert_eq!(v.aspect(Plane::XZ), None);
+    v.values[2] = "5".into();
+    assert_eq!(v.aspect(Plane::XZ), Some(20.));
+    assert_eq!(v.aspect(Plane::ZY), Some(0.1));
+    for bad in ["0", "-1", "NaN", "inf", ""] {
+        v.values[2] = bad.into();
+        assert_eq!(v.aspect(Plane::YZ), None);
+    }
 }

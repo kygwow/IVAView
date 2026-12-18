@@ -37,6 +37,8 @@ values = np.rint((1-np.exp(-1.55*rgb))*65535).astype(np.uint16)
 path = Path(__file__).resolve().parents[2]/"docs/examples/orbit-rgb.ome.tif"
 tf.imwrite(path, values, photometric="rgb", ome=True, compression="deflate",
            metadata={"axes":"TZYXS", "Name":"Orbit (synthetic)", "Channel":{"Name":["RGB"]},
+                     # Synthetic sampling in micrometres for orthogonal views.
+                     "PhysicalSizeX":0.25, "PhysicalSizeY":0.25, "PhysicalSizeZ":5.0,
                      "UUID":"urn:uuid:46227cb6-d136-45e6-989d-449fc2a779cd"})
 with tf.TiffFile(path) as f:
     assert f.series[0].axes=="TZYXS" and len(f.pages)==42
