@@ -75,6 +75,8 @@ Apple Silicon Mac용 빌드 명령은 `bash build.sh`입니다. macOS 지원은 
 
 ## 피드백과 개인정보
 
+[Code signing policy](CODE_SIGNING.md) · [개인정보 처리방침](PRIVACY.md) · [다운로드](https://github.com/kygwow/IVAView/releases) · [제거 방법](docs/FORMATS.md#uninstall)
+
 [문제 신고](https://github.com/kygwow/IVAView/issues/new/choose) 시 운영체제, 빌드 버전, 재현 순서를 알려주세요. 화면 캡처와 [로컬 로그](docs/FORMATS.md#diagnostics-and-updates)에 이름, 경로, 미공개 연구 데이터가 남아 있는지 확인한 뒤 공유하세요. 앱은 오류 보고서를 자동 전송하지 않습니다.
 
 ## 라이선스

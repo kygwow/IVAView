@@ -75,6 +75,8 @@ For the experimental Apple Silicon build, run `bash build.sh`.
 
 ## Feedback and privacy
 
+[Code signing policy](CODE_SIGNING.md) · [Privacy policy](PRIVACY.md) · [Downloads](https://github.com/kygwow/IVAView/releases) · [Uninstall](docs/FORMATS.md#uninstall)
+
 [Report a problem](https://github.com/kygwow/IVAView/issues/new/choose) with your OS, build and steps to reproduce it. Check screenshots and [local logs](docs/FORMATS.md#diagnostics-and-updates) for names, paths and unpublished data before sharing. The viewer does not upload reports automatically.
 
 ## License

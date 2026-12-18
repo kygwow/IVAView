@@ -577,7 +577,7 @@ impl App {
                                         self.flash(e.to_string())
                                     }
                                 }
-                                ui.small("Windows Explorer · requires IVAThumb.dll");
+                                ui.small("Enabling this registers IVAThumb.dll for TIFF previews in Explorer for your Windows account. Clear it before moving or deleting the app.");
                             }
                             if let Some(g) = &self.gpu {
                                 ui.add_space(6.);

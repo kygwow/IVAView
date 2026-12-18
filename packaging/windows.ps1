@@ -4,7 +4,15 @@ Push-Location (Split-Path $PSScriptRoot)
 try {
     $stage = New-Item -ItemType Directory -Path "target/portable-$([Guid]::NewGuid())"
     $app = New-Item -ItemType Directory -Path "$stage/IVAView"
-    Copy-Item IVAView.exe,IVAThumb.dll,LICENSE,THIRD_PARTY.md,HDF5-LICENSE.txt,packaging/DISTRIBUTION.txt -Destination $app
+    Copy-Item IVAView.exe,IVAThumb.dll,LICENSE,PRIVACY.md,THIRD_PARTY.md,HDF5-LICENSE.txt,packaging/DISTRIBUTION.txt -Destination $app
+    $manifest = cargo metadata --locked --no-deps --format-version 1 | ConvertFrom-Json
+    if ($LASTEXITCODE) { throw 'Cannot read the viewer version' }
+    $viewer = @($manifest.packages | Where-Object { $_.name -eq 'iva-view' })
+    $info = (Get-Item -LiteralPath "$app/IVAView.exe").VersionInfo
+    if ($viewer.Count -ne 1 -or $info.ProductName -cne 'IVA View' -or
+        $info.ProductVersion -cne $viewer[0].version) {
+        throw "Unexpected IVAView.exe metadata: $($info.ProductName) $($info.ProductVersion)"
+    }
     Copy-Item Codecs -Destination $app -Recurse
     python tools/bundle_notices.py x86_64-pc-windows-msvc "$app/RUST-NOTICES.txt"
     if ($LASTEXITCODE) { throw "License assembly failed" }

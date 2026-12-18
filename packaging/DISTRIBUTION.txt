@@ -7,6 +7,10 @@ bundled font terms and other notices. HDF5-LICENSE.txt covers HDF5.
 The unmodified option-ext crate is offered under MPL 2.0 at the source
 address in RUST-NOTICES.txt.
 
+Code signing policy: https://github.com/kygwow/IVAView/blob/main/CODE_SIGNING.md
+Privacy policy: https://github.com/kygwow/IVAView/blob/main/PRIVACY.md
+Removal instructions: https://github.com/kygwow/IVAView/blob/main/docs/FORMATS.md#uninstall
+
 On Windows, keep the Codecs directory together with the app. See
 Codecs/THIRD-PARTY.txt and Codecs/Notices for the native libraries.
 LibRaw, libheif, libde265, GLib, Pango, FriBidi, librsvg and Cairo are

@@ -82,6 +82,12 @@ Windows builds include optional decoders for GIF, WebP, APNG, SVG, HEIC, AVIF, J
 
 Move the application to its final folder before registering file types. In **Settings → File types**, register the desired extensions, then select the default application in Windows. Registration alone does not override user defaults. Unregister the optional Explorer thumbnail provider before moving the files.
 
+## Uninstall
+
+On Windows, first choose a replacement default app for any associated files in Windows Settings. In IVA View, open **Settings → File types → None → Remove registration**. If enabled, clear **Settings → General → Auto contrast for TIFF thumbnails** to unregister the Explorer provider. Close IVA View and delete the extracted application folder. If Explorer still holds the DLL, sign out and back in before deleting the folder.
+
+On macOS, quit IVA View and move IVA View.app to the Trash. Removing either app leaves per-user settings and [local logs](../PRIVACY.md) in your profile.
+
 ## Diagnostics and updates
 
 In **Settings → About**, use **Open local logs** to inspect recent sessions or disable **Record local logs on next launch**. Folder navigation records session-specific identifiers and directory depth. Diagnostic messages can still contain sensitive details. Check logs and screenshots before sharing them. The viewer does not submit reports automatically.
