@@ -5,12 +5,15 @@
   <a href="#image-view">Image View</a> ·
   <a href="#scientific-images">과학 이미지</a> ·
   <a href="#array-view">Array View</a> ·
+  <a href="docs/GUIDE.ko.md">사용 안내서 · 지원 명세</a> ·
   <a href="docs/FORMATS.md">지원 형식</a> ·
   <a href="#build">빌드</a> ·
   <a href="README.md">English</a>
 </p>
 
 ## Image View
+
+**Windows 확장자 연결**은 우클릭 → **Settings… → File types**에서 등록한 뒤 **Windows defaults…**에서 기본 앱을 지정합니다.
 
 JPEG, PNG, BMP, GIF, WebP 사진과 그림을 빠르게 열어 볼 수 있습니다. 사진 한 장을 열고 **← / →**로 같은 폴더의 사진을 바로 넘겨 보세요. 마우스 휠로 원하는 부분을 확대하고, 휠 버튼을 클릭하면 전체 화면으로 전환합니다. 도구는 마우스를 가장자리로 옮길 때 사진 위에 나타나므로 보고 있던 위치가 그대로 유지됩니다.
 

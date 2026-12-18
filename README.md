@@ -5,12 +5,15 @@
   <a href="#image-view">Image View</a> ·
   <a href="#scientific-images">Scientific Images</a> ·
   <a href="#array-view">Array View</a> ·
+  <a href="docs/GUIDE.ko.md">User guide (한국어)</a> ·
   <a href="docs/FORMATS.md">Formats</a> ·
   <a href="#build">Build</a> ·
   <a href="README.ko.md">한국어</a>
 </p>
 
 ## Image View
+
+**Windows file associations** — Right-click → **Settings… → File types**. Register extensions, then use **Windows defaults…** to choose IVA View as the default app.
 
 Open a photo and use **← / →** to flip through the folder. Scroll to zoom in on a detail or click the mouse wheel to go fullscreen. Move the pointer to an edge to bring up controls without shifting the image.
 
