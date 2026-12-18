@@ -229,6 +229,7 @@ impl App {
         if self.mat.is_some() {
             item!(ui, "Array workspace", "M", self.toggle_workspace());
         }
+        item!(ui, "Edit & save PNG…", self.start_edit());
         item!(ui, "IVA Analysis", "Ctrl+Enter", self.analyze());
         ui.separator();
         item!(ui, "Inspector", "Tab", self.inspector = !self.inspector);

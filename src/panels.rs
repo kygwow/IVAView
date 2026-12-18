@@ -134,6 +134,118 @@ impl App {
             }
         }
     }
+    fn favorites(&mut self, ui: &mut Ui, dir: &std::path::Path, height: f32) {
+        // Resolve Windows known folders only when the tree is actually used.
+        let favorites = self.pref.favorites.get_or_insert_with(|| {
+            directories::UserDirs::new()
+                .map(|u| {
+                    [
+                        ("Home", Some(u.home_dir())),
+                        ("Pictures", u.picture_dir()),
+                        ("Desktop", u.desktop_dir()),
+                    ]
+                    .into_iter()
+                    .filter_map(|(label, p)| p.map(|dir| (label.to_owned(), dir.to_owned())))
+                    .collect()
+                })
+                .unwrap_or_default()
+        });
+        let mut changed = false;
+        let mut open = None;
+        let mut action = None;
+        egui::CollapsingHeader::new("Favorites")
+            .default_open(true)
+            .show(ui, |ui| {
+                ui.horizontal(|ui| {
+                    let can_add =
+                        !dir.as_os_str().is_empty() && !favorites.iter().any(|(_, p)| p == dir);
+                    if ui
+                        .add_enabled(can_add, egui::Button::new("+ Current"))
+                        .clicked()
+                    {
+                        favorites.push((browser::name(dir).into_owned(), dir.to_owned()));
+                        changed = true;
+                    }
+                    if ui
+                        .button(if self.tools.edit_favorites {
+                            "Done"
+                        } else {
+                            "Edit"
+                        })
+                        .clicked()
+                    {
+                        self.tools.edit_favorites ^= true;
+                        changed = true;
+                    }
+                });
+                let n = favorites.len();
+                egui::ScrollArea::vertical()
+                    .id_salt("favorites-list")
+                    .max_height((height * 0.28).min(155.))
+                    .show(ui, |ui| {
+                        for (i, (label, path)) in favorites.iter_mut().enumerate() {
+                            ui.horizontal(|ui| {
+                                if self.tools.edit_favorites {
+                                    let r = ui
+                                        .add(
+                                            egui::TextEdit::singleline(label).desired_width(
+                                                (ui.available_width() - 100.).max(40.),
+                                            ),
+                                        )
+                                        .on_hover_text(path.display().to_string());
+                                    if r.lost_focus() {
+                                        changed = true;
+                                    }
+                                    for (text, index) in [
+                                        ("↑", i.checked_sub(1)),
+                                        ("↓", (i + 1 < n).then_some(i + 1)),
+                                        ("×", Some(i)),
+                                    ] {
+                                        if ui
+                                            .add_enabled(index.is_some(), egui::Button::new(text))
+                                            .clicked()
+                                        {
+                                            action = Some((i, index.unwrap()));
+                                        }
+                                    }
+                                } else {
+                                    let title = if label.trim().is_empty() {
+                                        browser::name(path).into_owned()
+                                    } else {
+                                        label.clone()
+                                    };
+                                    if ui
+                                        .add(
+                                            egui::Label::new(title)
+                                                .truncate()
+                                                .sense(egui::Sense::click()),
+                                        )
+                                        .on_hover_text(path.display().to_string())
+                                        .clicked()
+                                    {
+                                        open = Some(path.clone());
+                                    }
+                                }
+                            });
+                        }
+                    });
+            });
+        if let Some((i, j)) = action {
+            if i == j {
+                favorites.remove(i);
+            } else {
+                favorites.swap(i, j);
+            }
+            changed = true;
+        }
+        if changed {
+            self.save();
+        }
+        if let Some(path) = open {
+            self.folder(path);
+        }
+    }
+
     pub fn panels(&mut self, ctx: &egui::Context) {
         let size = ctx.screen_rect().size();
         let pointer = ctx.pointer_hover_pos();
@@ -186,21 +298,9 @@ impl App {
                                 147.
                             })
                         .max(80.);
-                        if let Some(user) = directories::UserDirs::new() {
-                            ui.horizontal_wrapped(|ui| {
-                                for (label, p) in [
-                                    ("Home", Some(user.home_dir())),
-                                    ("Pictures", user.picture_dir()),
-                                    ("Desktop", user.desktop_dir()),
-                                ] {
-                                    if let Some(p) = p {
-                                        if ui.button(label).clicked() {
-                                            self.folder(p.to_owned());
-                                        }
-                                    }
-                                }
-                            });
-                        }
+                        let before = ui.cursor().top();
+                        self.favorites(ui, &dir, height);
+                        let height = height - (ui.cursor().top() - before) + 22.;
                         if self.nav.loading.contains_key(&dir) {
                             ui.label(Text::new("Loading…").color(muted(ui)));
                         } else if !self.nav.notice.is_empty() {
@@ -312,12 +412,39 @@ impl App {
                                 let mut image = r.shrink(3.);
                                 image.max.y -= 21.;
                                 paint.rect_filled(image, 4., Color32::from_rgb(13, 18, 26));
-                                if let Some(Some(tex)) = self.nav.thumbs.get(p) {
+                                if let Some(Some((tex, stacked))) = self.nav.thumbs.get(p) {
                                     let d = tex.size_vec2();
-                                    let fit = (image.width() / d.x).min(image.height() / d.y);
+                                    let shift = if *stacked { vec2(8., 8.) } else { Vec2::ZERO };
+                                    let fit = ((image.width() - shift.x) / d.x)
+                                        .min((image.height() - shift.y) / d.y);
+                                    let front = egui::Rect::from_center_size(
+                                        image.center() + vec2(-shift.x, shift.y) * 0.5,
+                                        d * fit,
+                                    );
+                                    if *stacked {
+                                        for offset in [8., 4., 0.] {
+                                            let r = front.translate(vec2(offset, -offset));
+                                            paint.rect_filled(
+                                                r.expand(1.),
+                                                1.,
+                                                Color32::from_gray(195),
+                                            );
+                                            if offset > 0. {
+                                                paint.image(
+                                                    tex.id(),
+                                                    r,
+                                                    egui::Rect::from_min_max(
+                                                        egui::Pos2::ZERO,
+                                                        egui::pos2(1., 1.),
+                                                    ),
+                                                    Color32::from_gray(165),
+                                                );
+                                            }
+                                        }
+                                    }
                                     paint.image(
                                         tex.id(),
-                                        egui::Rect::from_center_size(image.center(), d * fit),
+                                        front,
                                         egui::Rect::from_min_max(
                                             egui::Pos2::ZERO,
                                             egui::pos2(1., 1.),

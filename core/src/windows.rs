@@ -56,7 +56,7 @@ pub fn extended(path: &Path, ext: &str, folder: &Path) -> Result<(Frame, usize, 
     let lib = library(index, folder)?;
     let wide: Vec<u16> = path.as_os_str().encode_wide().chain([0]).collect();
     if index != 0 {
-        return Ok((still(lib, &wide)?, 1, None));
+        return Ok((still(lib, &wide, false)?, 1, None));
     }
     let read = unsafe { *lib.get::<Read>(b"ivaRead\0")? };
     let close = unsafe { *lib.get::<Close>(b"ivaClose\0")? };
@@ -157,7 +157,17 @@ extern "C" fn allocate(ptr: *mut Output, w: u32, h: u32, c: i32, bits: i32, alph
     }
     true
 }
-fn still(lib: &Library, path: &[u16]) -> Result<Frame> {
+pub fn camera_preview(path: &Path, folder: &Path) -> Result<Frame> {
+    let wide: Vec<_> = path.as_os_str().encode_wide().chain([0]).collect();
+    let lib = library(1, folder)?;
+    let com = unsafe { CoInitializeEx(null_mut(), 0) };
+    let result = still(lib, &wide, true);
+    if com >= 0 {
+        unsafe { CoUninitialize() };
+    }
+    result
+}
+fn still(lib: &Library, path: &[u16], preview: bool) -> Result<Frame> {
     type ReadStill = unsafe extern "C" fn(*const u16, bool, *mut Output) -> bool;
     let mut s = Storage::default();
     let mut out = Output {
@@ -167,7 +177,7 @@ fn still(lib: &Library, path: &[u16]) -> Result<Frame> {
         linear: null_mut(),
         alpha: null_mut(),
     };
-    if !unsafe { lib.get::<ReadStill>(b"ivaReadStill\0")?(path.as_ptr(), false, &mut out) }
+    if !unsafe { lib.get::<ReadStill>(b"ivaReadStill\0")?(path.as_ptr(), preview, &mut out) }
         || s.c == 0
     {
         return Err("Still image decode failed".into());

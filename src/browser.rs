@@ -62,7 +62,7 @@ pub enum Update {
         bool,
         std::io::Result<(Vec<PathBuf>, Vec<PathBuf>)>,
     ),
-    Thumb(usize, PathBuf, Option<egui::ColorImage>),
+    Thumb(usize, PathBuf, Option<(egui::ColorImage, bool)>),
 }
 #[derive(Default)]
 pub struct Browser {
@@ -85,7 +85,7 @@ pub struct Browser {
     sequence: usize,
     pub children: HashMap<PathBuf, Vec<PathBuf>>,
     pub expanded: HashSet<PathBuf>,
-    pub thumbs: HashMap<PathBuf, Option<TextureHandle>>,
+    pub thumbs: HashMap<PathBuf, Option<(TextureHandle, bool)>>,
     pub last: Vec<PathBuf>,
     token: Arc<AtomicUsize>,
     background: prefs::Background,
@@ -225,15 +225,16 @@ impl Browser {
         let _ = sender.send((id, jobs, background));
     }
 }
-fn thumbnail(p: &Path, background: prefs::Background) -> Option<egui::ColorImage> {
-    let f = if mat::accepts(p) {
+fn thumbnail(p: &Path, background: prefs::Background) -> Option<(egui::ColorImage, bool)> {
+    let (f, stacked) = if mat::accepts(p) {
         if p.metadata().ok()?.len() > 32 * 1024 * 1024 {
             return None;
         }
         let doc = mat::Document::read(p, 64 * 1024 * 1024, false).ok()?;
-        doc.frame(&doc.initial()?, 0).ok()?
+        let s = doc.initial()?;
+        (doc.frame(&s, 0).ok()?, s.count(&doc.nodes[s.id]) > 1)
     } else {
-        Stack::open(p).ok()?.get(0).ok()?
+        Stack::thumbnail(p).ok()?
     };
     let scale = (160. / f.w as f32).min(112. / f.h as f32).min(1.);
     let w = (f.w as f32 * scale).round().max(1.) as usize;
@@ -254,10 +255,13 @@ fn thumbnail(p: &Path, background: prefs::Background) -> Option<egui::ColorImage
         .into_iter()
         .map(|z| Color32::from_rgb((z >> 16) as u8, (z >> 8) as u8, z as u8))
         .collect();
-    Some(egui::ColorImage {
-        size: [w, h],
-        pixels,
-    })
+    Some((
+        egui::ColorImage {
+            size: [w, h],
+            pixels,
+        },
+        stacked,
+    ))
 }
 impl App {
     pub fn folder(&mut self, p: PathBuf) {
@@ -277,9 +281,15 @@ impl App {
                 if let Some(gui) = &self.gui {
                     self.nav.thumbs.insert(
                         path,
-                        image.map(|i| {
-                            gui.egui_ctx()
-                                .load_texture("thumb", i, egui::TextureOptions::LINEAR)
+                        image.map(|(i, stacked)| {
+                            (
+                                gui.egui_ctx().load_texture(
+                                    "thumb",
+                                    i,
+                                    egui::TextureOptions::LINEAR,
+                                ),
+                                stacked,
+                            )
                         }),
                     );
                 }
@@ -344,6 +354,13 @@ impl App {
         }
     }
     pub fn next_file(&mut self, d: isize) {
+        if let Some(s) = &self.tools.archive {
+            let next = s.step(d);
+            if next.index != s.index {
+                self.open_member(self.file.clone(), Some(next));
+            }
+            return;
+        }
         if self.nav.files.is_empty() {
             self.nav.pending = Some(d);
             return;

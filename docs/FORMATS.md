@@ -43,6 +43,14 @@ Move to the left edge for folders and the bottom edge for thumbnails. Right-clic
 | Drag / double-click | Pan / toggle full screen |
 | F / 1 | Fit / native pixel scale |
 
+Expand **Favorites** inside the folder tree. **+ Current** adds the selected folder. **Edit** lets you rename, reorder or remove shortcuts without changing folders on disk.
+
+The bottom strip draws layered thumbnails for stacks. Windows Explorer has a separate, optional TIFF provider under **Settings → General**. It marks multi-page files reported by Windows Imaging Component. File associations alone do not enable this provider. Cached Explorer thumbnails may retain an earlier appearance.
+
+Open a ZIP by dropping it on IVA View or using the file picker. Choose a member in the top bar or use previous/next file controls. Stored and Deflate-compressed images are supported. Nested folders are included. Each selected image is decoded via a temporary file, with a limit of 512 MiB per uncompressed image and 100,000 archive entries. Encrypted members and nested archives are unsupported. ZIP is excluded from registered image extensions.
+
+Right-click **Edit & save PNG…** to edit a copy of the current frame. Drag in the preview to crop. Rotation preserves the selected region. The editor uses the displayed range, gamma, palette and orientation, excluding clipping warnings and overlays. It exports RGBA PNG with 8 bits per channel, preserving transparency. Lanczos resizing is applied at export. Use a new filename. Scientific metadata, other planes and original numeric precision are not included.
+
 Common formats include PNG, JPEG, BMP, ICO and TIFF. Compatible OME-TIFF stacks expose Z, C and T axes and channel compositing. The viewer also reads ImageJ stacks and floating-point TIFFs.
 
 Windows builds include optional decoders for GIF, WebP, APNG, SVG, HEIC, AVIF, JPEG XL, camera RAW, PSD and EXR. RAW displays a developed image and PSD displays a merged composite. On macOS, several formats depend on system ImageIO support. Rendered colors are for inspection. Check the source data for quantitative results.

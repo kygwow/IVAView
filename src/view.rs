@@ -114,6 +114,23 @@ impl View {
             _ => c,
         }
     }
+    pub fn display_pixel(&self, f: &Frame, q: Vec2) -> ([f32; 3], f32) {
+        let [lo, hi] = self.range;
+        let i = self.source(f, q).unwrap();
+        let rgb = f.sample(i);
+        let c = rgb.map(|v| ((v - lo) / (hi - lo)).clamp(0., 1.).powf(1. / self.gamma));
+        let mut out = self.colors(c);
+        if self.clipping && rgb.iter().any(|v| *v >= hi) {
+            out = [1., 0., 0.]
+        }
+        let alpha = match &f.data {
+            Pixels::Linear(v) => v[4 * i + 3].clamp(0., 1.),
+            Pixels::Wide(v) => v[4 * i + 3] as f32 / 65535.,
+            Pixels::Color(v) => v[4 * i + 3] as f32 / 255.,
+            _ => 1.,
+        };
+        (out, alpha)
+    }
     pub fn copy_image(&self, f: &Frame, ctx: &egui::Context) -> bool {
         let d = self.dim(f);
         let (w, h) = (d.x as usize, d.y as usize);
@@ -121,24 +138,10 @@ impl View {
             return false;
         }
         let mut pixels = Vec::with_capacity(w * h);
-        let [lo, hi] = self.range;
         for y in 0..h {
             for x in 0..w {
-                let i = self.source(f, Vec2::new(x as f32, y as f32)).unwrap();
-                let rgb = f.sample(i);
-                let c = rgb.map(|v| ((v - lo) / (hi - lo)).clamp(0., 1.).powf(1. / self.gamma));
-                let mut out = self.colors(c);
-                if self.clipping && rgb.iter().any(|v| *v >= hi) {
-                    out = [1., 0., 0.]
-                }
-                let alpha = match &f.data {
-                    Pixels::Linear(v) => v[4 * i + 3].clamp(0., 1.),
-                    Pixels::Wide(v) => v[4 * i + 3] as f32 / 65535.,
-                    Pixels::Color(v) => v[4 * i + 3] as f32 / 255.,
-                    _ => 1.,
-                };
-                // The transparency backdrop belongs to the viewer, not the clipboard.
-                let [r, g, b] = out.map(|v| (v.clamp(0., 1.) * 255. + 0.5) as u8);
+                let (rgb, alpha) = self.display_pixel(f, Vec2::new(x as f32, y as f32));
+                let [r, g, b] = rgb.map(|v| (v.clamp(0., 1.) * 255. + 0.5) as u8);
                 pixels.push(egui::Color32::from_rgba_unmultiplied(
                     r,
                     g,

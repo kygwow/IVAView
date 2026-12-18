@@ -111,11 +111,7 @@ fn register(types: &Types) -> io::Result<()> {
             let dir = dir.data_local_dir();
             std::fs::create_dir_all(dir)?;
             let path = dir.join("IVAView.ico");
-            let img =
-                image::load_from_memory(include_bytes!("icon.png")).map_err(io::Error::other)?;
-            img.resize_exact(256, 256, image::imageops::FilterType::Lanczos3)
-                .save(&path)
-                .map_err(io::Error::other)?;
+            std::fs::write(&path, include_bytes!("IVAView.ico"))?;
             icon = format!("\"{}\",0", path.display());
         }
     }

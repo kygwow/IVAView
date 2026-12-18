@@ -72,6 +72,7 @@ impl ArrayView {
 #[derive(Clone, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Prefs {
+    pub favorites: Option<Vec<(String, PathBuf)>>,
     pub array_view: ArrayView,
     pub theme: Theme,
     pub background: Background,
@@ -90,6 +91,7 @@ pub struct Prefs {
 impl Default for Prefs {
     fn default() -> Self {
         Self {
+            favorites: None,
             theme: Theme::Dark,
             array_view: Default::default(),
             background: Default::default(),
@@ -144,6 +146,10 @@ impl Prefs {
 }
 #[derive(Default)]
 pub struct Tools {
+    pub editor: Option<edit::Editor>,
+    pub exporting: bool,
+    pub archive: Option<archive::Selection>,
+    pub edit_favorites: bool,
     pub update: crate::updates::State,
     pub point: Option<usize>,
     pub settings_tab: usize,
@@ -225,6 +231,9 @@ impl App {
         };
     }
     pub fn analyze(&mut self) {
+        if archive::accepts(&self.file) {
+            return self.flash("Extract the image before opening in Analysis");
+        }
         if self.mat.is_some() {
             self.flash("Array files are currently supported in IVA View only");
             return;
@@ -260,6 +269,9 @@ impl App {
         }
     }
     pub fn recycle(&mut self) {
+        if archive::accepts(&self.file) {
+            return self.flash("ZIP archives are read-only");
+        }
         self.playing = false;
         self.tools.slides = None;
         if self.file.to_string_lossy().starts_with(r"\\") || !self.file.is_file() {

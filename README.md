@@ -38,6 +38,8 @@ Browse nested MATLAB structs and cells, permute axes or switch between amplitude
 
 Open an image from your file manager. Press **Tab** for the histogram, display range and metadata. Move to the left edge to browse folders or the bottom edge to see neighboring files. Panels float over the image so the feature you were looking at stays in place.
 
+Open a ZIP with **Ctrl+O** or drop it on the viewer. Select a member in the ZIP bar, or use the usual previous/next file controls. Right-click **Edit & save PNG…** to crop, rotate, adjust brightness and contrast, and resize the displayed frame. Save a new 8-bit PNG copy.
+
 | When you have… | Try this |
 | --- | --- |
 | A dim 16-bit or floating-point TIFF | Adjust the visible intensity range and inspect individual pixel values. |

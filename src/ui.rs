@@ -44,8 +44,8 @@ impl App {
     pub fn choose(&mut self) {
         if let Some(p) = rfd::FileDialog::new()
             .add_filter(
-                "Images and arrays",
-                &crate::mat::extensions().collect::<Vec<_>>(),
+                "Images, arrays and ZIP",
+                &crate::mat::extensions().chain(["zip"]).collect::<Vec<_>>(),
             )
             .pick_file()
         {
@@ -191,6 +191,14 @@ impl App {
         }
     }
     pub fn ui(&mut self, ctx: &egui::Context, win: &Window) {
+        if self.tools.editor.is_some() {
+            if ctx.input(|i| i.key_pressed(Key::Escape)) {
+                self.tools.editor = None;
+            } else {
+                self.edit_ui(ctx);
+            }
+            return;
+        }
         let size = win.inner_size();
         let sz = vec2(size.width as f32, size.height as f32);
         let dpi = ctx.pixels_per_point();
@@ -233,6 +241,7 @@ impl App {
             }
             return;
         }
+        self.archive_bar(ctx);
         if self.mat.is_some() {
             self.workspace(ctx);
             if self.frame.is_none() {

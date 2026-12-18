@@ -1,8 +1,10 @@
 #![cfg_attr(windows, windows_subsystem = "windows")]
 mod actions;
+mod archive;
 mod bench;
 mod browser;
 mod diagnostics;
+mod edit;
 mod science;
 use iva_core as data;
 #[cfg(windows)]
@@ -42,6 +44,8 @@ fn ms(start: Instant) -> f64 {
     start.elapsed().as_secs_f64() * 1000.
 }
 enum Msg {
+    Export(Result<PathBuf, String>),
+    Archive(u64, archive::Selection),
     Release(String),
     Browser(browser::Update),
     Mat(u64, Arc<mat::Document>, f64),
@@ -111,6 +115,11 @@ impl App {
         }
     }
     fn open(&mut self, path: PathBuf) {
+        self.open_member(path, None)
+    }
+    fn open_member(&mut self, path: PathBuf, member: Option<archive::Selection>) {
+        self.tools.editor = None;
+        self.tools.archive = member.clone();
         let path = std::path::absolute(&path).unwrap_or(path);
         if path.is_dir() {
             self.folder(path);
@@ -187,10 +196,17 @@ impl App {
                     }
                     return Ok(());
                 }
+                let temp = if archive::accepts(&path) {
+                    Some(archive::extract(&path, member, |s| {
+                        let _ = proxy.send_event(Msg::Archive(id, s));
+                    })?)
+                } else {
+                    None
+                };
                 let mut st = if let Some(h) = init {
                     h.join().map_err(|_| "Decoder stopped")??
                 } else {
-                    Stack::open(&path)?
+                    Stack::open(temp.as_ref().map_or(path.as_path(), |t| t.path()))?
                 };
                 drop(guard);
                 if latest.load(std::sync::atomic::Ordering::Relaxed) != id {
@@ -296,6 +312,14 @@ impl App {
             return;
         }
         self.gpu_pending = true;
+        #[cfg(windows)]
+        if let Some(w) = self.win.as_ref() {
+            use winit::platform::windows::{IconExtWindows, WindowExtWindows};
+            w.set_taskbar_icon(
+                winit::window::Icon::from_resource(1, Some(winit::dpi::PhysicalSize::new(64, 64)))
+                    .ok(),
+            );
+        }
         self.init_ui();
 
         if self.nav.folder.as_os_str().is_empty() && self.file.is_file() {
@@ -428,7 +452,8 @@ impl ApplicationHandler<Msg> for App {
             return;
         }
         let bench = !self.args.is_empty() || std::env::var_os("IVA_SMOKE").is_some();
-        let icon = image::load_from_memory(include_bytes!("icon.png"))
+        // Decode only the small caption icon on the first-frame path.
+        let icon = image::load_from_memory(include_bytes!("caption.png"))
             .ok()
             .and_then(|x| {
                 let rgba = x.into_rgba8();
@@ -472,6 +497,25 @@ impl ApplicationHandler<Msg> for App {
         let wake = matches!(msg, Msg::Wake);
         match msg {
             Msg::Wake => {}
+            Msg::Export(result) => {
+                self.tools.exporting = false;
+                match result {
+                    Ok(p) => {
+                        self.flash(format!("Saved {}", p.display()));
+                        if p.parent() == Some(self.nav.folder.as_path()) {
+                            self.nav.choose_first = false;
+                            self.nav
+                                .list(self.nav.folder.clone(), true, self.proxy.clone());
+                        }
+                    }
+                    Err(e) => self.flash(e),
+                }
+            }
+            Msg::Archive(id, s) => {
+                if id == self.generation {
+                    self.tools.archive = Some(s);
+                }
+            }
             Msg::Release(message) => self.tools.update = updates::State::Done(message),
             Msg::Browser(update) => {
                 self.update_browser(update);
@@ -501,6 +545,9 @@ impl ApplicationHandler<Msg> for App {
                         self.tools.osd =
                             (mode == "osd").then(|| Instant::now() + Duration::from_secs(10));
                         self.inspector = matches!(mode.as_str(), "display" | "all" | "composite");
+                        if mode == "edit" {
+                            self.start_edit();
+                        }
                         self.nav.tree_pin = mode == "folders" || mode == "all";
                         self.nav.pinned = self.nav.tree_pin;
                         if mode == "folder-resize" {
@@ -860,17 +907,19 @@ impl ApplicationHandler<Msg> for App {
                 button,
                 state: winit::event::ElementState::Pressed,
                 ..
-            } if !self.tools.settings && !self.tools.help => match button {
-                winit::event::MouseButton::Back => {
-                    self.handle_pair(input::SIDE, -1, Vec2::ZERO, 0.18);
-                    w.request_redraw()
+            } if !self.tools.settings && !self.tools.help && self.tools.editor.is_none() => {
+                match button {
+                    winit::event::MouseButton::Back => {
+                        self.handle_pair(input::SIDE, -1, Vec2::ZERO, 0.18);
+                        w.request_redraw()
+                    }
+                    winit::event::MouseButton::Forward => {
+                        self.handle_pair(input::SIDE, 1, Vec2::ZERO, 0.18);
+                        w.request_redraw()
+                    }
+                    _ => {}
                 }
-                winit::event::MouseButton::Forward => {
-                    self.handle_pair(input::SIDE, 1, Vec2::ZERO, 0.18);
-                    w.request_redraw()
-                }
-                _ => {}
-            },
+            }
             WindowEvent::DroppedFile(path) => self.open(path),
             WindowEvent::RedrawRequested if self.args.is_empty() => self.draw(),
             WindowEvent::Resized(s) => {
@@ -900,7 +949,11 @@ fn main() {
     if !bench {
         args.clear();
     }
-    let initial = if file.as_os_str().is_empty() || file.is_dir() || mat::accepts(&file) {
+    let initial = if file.as_os_str().is_empty()
+        || file.is_dir()
+        || mat::accepts(&file)
+        || archive::accepts(&file)
+    {
         None
     } else {
         let p = file.clone();

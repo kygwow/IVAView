@@ -95,6 +95,8 @@ fn pages_roundtrip() {
         }
     }
     let mut s = Stack::open(&file).unwrap();
+    assert!(s.multiple());
+    assert!(Stack::thumbnail(&file).unwrap().1);
     s.index().unwrap();
     assert_eq!(s.count, 36);
     for i in (0..36).chain([1, 35, 0]) {
@@ -195,13 +197,16 @@ fn orientation_tracks_source_pixel() {
 }
 #[test]
 fn settings_roundtrip_and_defaults() {
-    let p: prefs::Prefs = serde_json::from_str(r#"{"filters":[4,2],"remember":false}"#).unwrap();
+    let mut p: prefs::Prefs =
+        serde_json::from_str(r#"{"filters":[4,2],"remember":false}"#).unwrap();
     assert!(!p.remember);
     assert_eq!(p.theme, prefs::Theme::Dark);
     assert_eq!(p.cache, 96);
+    p.favorites = Some(vec![("Test".to_owned(), PathBuf::from("sample"))]);
     let saved = serde_json::to_vec(&p).unwrap();
     let q: prefs::Prefs = serde_json::from_slice(&saved).unwrap();
     assert_eq!(q.filters, [4, 2]);
+    assert_eq!(q.favorites, p.favorites);
 }
 #[test]
 fn exact_pixels_bypass_resampling() {

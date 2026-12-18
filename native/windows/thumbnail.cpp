@@ -88,6 +88,23 @@ struct Thumbnail final : IThumbnailProvider,IInitializeWithStream {
                 check(WICConvertBitmapSource(GUID_WICPixelFormat32bppBGR,scaler.Get(),&color));
                 check(color->CopyPixels(nullptr,x*4,x*y*4,reinterpret_cast<BYTE*>(rgb.data())));
             }
+            // Show the same cover three times. Do not decode the other pages.
+            UINT pages=1;
+            if(min(x,y)>=24 && SUCCEEDED(decoder->GetFrameCount(&pages)) && pages>1){
+                const auto step=std::clamp(min(x,y)/18,2u,9u);
+                const UINT a=x-2*step,b=y-2*step;
+                vector<Pixel> layers(x*y,0);
+                for(UINT layer=0;layer<3;++layer){
+                    for(UINT j=0;j<b;++j) for(UINT i=0;i<a;++i){
+                        Pixel c=rgb[(j*y/b)*x+i*x/a] & 0xffffff;
+                        if(layer<2)c=(c>>1)&0x7f7f7f;
+                        if(!i || !j || i==a-1 || j==b-1)c=0xd6deea;
+                        layers[(j+step*layer)*x+i+(2-layer)*step]=0xff000000|c;
+                    }
+                }
+                rgb.swap(layers);
+                *alpha=WTSAT_ARGB;
+            }
             BITMAPINFO info{};
             auto& b=info.bmiHeader;
             b.biSize=sizeof(b);b.biWidth=x;b.biHeight=-int(y);b.biPlanes=1;b.biBitCount=32;

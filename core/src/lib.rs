@@ -253,6 +253,24 @@ impl Stack {
         }
         Ok(stack)
     }
+    pub fn multiple(&self) -> bool {
+        self.count > 1 || self.decoder.as_ref().is_some_and(|d| d.more_images())
+    }
+    pub fn thumbnail(path: &Path) -> Result<(Arc<Frame>, bool)> {
+        #[cfg(windows)]
+        if path
+            .extension()
+            .is_some_and(|e| RAW.iter().any(|r| e.eq_ignore_ascii_case(r)))
+        {
+            let folder = std::env::current_exe()?
+                .parent()
+                .ok_or("No application path")?
+                .join("Codecs");
+            return Ok((Arc::new(windows::camera_preview(path, &folder)?), false));
+        }
+        let mut st = Self::open(path)?;
+        Ok((st.get(0)?, st.multiple()))
+    }
     pub fn index(&mut self) -> Result<()> {
         if self.indexed {
             return Ok(());
