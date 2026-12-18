@@ -62,4 +62,4 @@ On Apple Silicon, use `bash build.sh`. Native testing of Finder integration, Met
 
 [Build and test guide](docs/BUILD.md) · [Third-party components](THIRD_PARTY.md) · [Report a bug](https://github.com/kygwow/IVAView/issues) · [Lab website](https://iilab.io/)
 
-Check [Releases](https://github.com/kygwow/IVAView/releases) for updates. If no package is listed, build from source as shown above. IVA View does not automatically download updates.
+Use **Settings → About → Check for updates** or visit [Releases](https://github.com/kygwow/IVAView/releases) for updates. If no package is listed, build from source as shown above. IVA View does not automatically download updates.

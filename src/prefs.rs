@@ -144,6 +144,7 @@ impl Prefs {
 }
 #[derive(Default)]
 pub struct Tools {
+    pub update: crate::updates::State,
     pub point: Option<usize>,
     pub settings_tab: usize,
     #[cfg(windows)]

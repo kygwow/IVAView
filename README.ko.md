@@ -62,4 +62,4 @@ Apple Silicon Mac에서는 `bash build.sh`를 사용합니다. 실제 Mac의 Fin
 
 [빌드·검증 안내](docs/BUILD.md) · [외부 구성 요소](THIRD_PARTY.md) · [버그 신고](https://github.com/kygwow/IVAView/issues) · [연구실](https://iilab.io/)
 
-업데이트는 [Releases](https://github.com/kygwow/IVAView/releases)에서 확인하세요. 공개된 패키지가 없으면 위 방법으로 직접 빌드합니다. 앱은 업데이트를 자동으로 내려받지 않습니다.
+업데이트는 **Settings → About → Check for updates** 또는 [Releases](https://github.com/kygwow/IVAView/releases)에서 확인하세요. 공개된 패키지가 없으면 위 방법으로 직접 빌드합니다. 앱은 업데이트를 자동으로 내려받지 않습니다.

@@ -405,12 +405,9 @@ impl App {
                             ui.add_space(10.);
                             ui.label(Text::new("IVA View").size(24.).color(accent(ui)).strong());
                             ui.label(format!("Version {}", env!("CARGO_PKG_VERSION")));
+                            self.tools.update.show(ui, &self.proxy);
                             section(ui, "CREATED BY");
                             ui.label(Text::new("GPT 6.3 Astra & YG Kang").size(17.));
-                            ui.hyperlink_to(
-                                "View releases on GitHub",
-                                "https://github.com/kygwow/IVAView/releases",
-                            );
                             section(ui, "LAB WEBSITE");
                             ui.hyperlink_to("iilab.io", "https://iilab.io/")
                                 .on_hover_text(

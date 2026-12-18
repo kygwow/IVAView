@@ -1635,6 +1635,7 @@ dependencies = [
  "libloading",
  "pollster",
  "rfd",
+ "semver",
  "serde",
  "serde_json",
  "softbuffer",

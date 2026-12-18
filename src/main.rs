@@ -19,6 +19,7 @@ mod shell;
 #[cfg(test)]
 mod tests;
 mod ui;
+mod updates;
 mod view;
 mod workspace;
 use data::{Frame, Stack};
@@ -41,6 +42,7 @@ fn ms(start: Instant) -> f64 {
     start.elapsed().as_secs_f64() * 1000.
 }
 enum Msg {
+    Release(String),
     Browser(browser::Update),
     Mat(u64, Arc<mat::Document>, f64),
     Instance(wgpu::Instance),
@@ -470,6 +472,7 @@ impl ApplicationHandler<Msg> for App {
         let wake = matches!(msg, Msg::Wake);
         match msg {
             Msg::Wake => {}
+            Msg::Release(message) => self.tools.update = updates::State::Done(message),
             Msg::Browser(update) => {
                 self.update_browser(update);
             }

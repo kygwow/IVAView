@@ -55,4 +55,4 @@ Move the application to its final folder before registering file types. In **Set
 
 In **Settings → About**, use **Open local logs** to inspect recent sessions or disable **Record local logs on next launch**. Folder navigation records session-specific identifiers and directory depth. Diagnostic messages can still contain sensitive details. Check logs and screenshots before sharing them. The viewer does not submit reports automatically.
 
-**View releases on GitHub** opens the release page in your browser when you click it. There is no background update service. Check that a download comes from the project and verify its checksum before replacing a build.
+**Settings → About → Check for updates** uses system curl to query the latest public GitHub release once. It compares stable tags such as `v0.6.1` or `0.6.1` with the installed version. No image data, paths or GitHub credentials are sent. **GitHub Releases** opens the release page in your browser. There are no scheduled checks or automatic downloads. Check that a download comes from the project and verify its checksum before replacing a build.
