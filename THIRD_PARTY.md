@@ -9,6 +9,10 @@ The repository's [license](LICENSE) covers original IVA View material. Third-par
 | Windows decoders | [Attributions](native/windows/THIRD-PARTY.txt), [notices](native/windows/codec-notices), [source URLs and hashes](native/windows/codec-deps.ps1), [build commands](native/windows/build.cmd). |
 | macOS system integration | The Swift launcher, Quick Look extensions and ImageIO adapter use system frameworks provided by the OS. |
 
+## Documentation images
+
+The [photo viewer screenshot](docs/images/photo.png) displays [Mountain lake in Alps.jpg](https://commons.wikimedia.org/wiki/File:Mountain_lake_in_Alps.jpg), credited to an unknown photographer and released under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). The source photograph is separate from the IVA View interface.
+
 ## Distribution checklist
 
 The Windows build collects decoder notices in `Codecs/Notices`. These include files extracted from downloaded archives. Keep them with the matching build. That directory alone is not a complete license inventory for a downloadable package.
