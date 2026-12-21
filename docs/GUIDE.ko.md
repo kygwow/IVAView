@@ -1,6 +1,6 @@
 # IVA View 사용 안내서
 
-**0.6.0 Beta 1** · [다운로드](https://github.com/kygwow/IVAView/releases/tag/v0.6.0-beta.1) · [지원 형식](#지원-형식) · [단축키](#단축키) · [English reference](FORMATS.md)
+**0.6.0 Beta 2** · [다운로드](https://github.com/kygwow/IVAView/releases/tag/v0.6.0-beta.2) · [지원 형식](#지원-형식) · [단축키](#단축키) · [English reference](FORMATS.md)
 
 IVA View는 사진을 빠르게 넘겨 보고, 현미경 스택의 단면과 다차원 배열의 원본 값을 확인할 수 있는 데스크톱 뷰어입니다.
 
@@ -27,7 +27,7 @@ IVA View는 사진을 빠르게 넘겨 보고, 현미경 스택의 단면과 다
 
 Apple Silicon과 macOS 14 이상을 대상으로 한 실험 버전입니다. DMG를 열어 **IVA View**를 **Applications**로 복사한 뒤 실행합니다. Windows의 **File types** 탭은 Mac에 표시되지 않습니다.
 
-> 이 베타의 Windows 실행 파일은 미서명이며 Mac 앱에는 임시 서명만 적용되어 있습니다. 다운로드 검증 방법과 Mac 실행 시 유의 사항은 [릴리스 안내](https://github.com/kygwow/IVAView/releases/tag/v0.6.0-beta.1)를 확인하세요.
+> 이 베타의 Windows 실행 파일은 미서명이며 Mac 앱에는 임시 서명만 적용되어 있습니다. 다운로드 검증 방법과 Mac 실행 시 유의 사항은 [릴리스 안내](https://github.com/kygwow/IVAView/releases/tag/v0.6.0-beta.2)를 확인하세요.
 
 ## Linux에서 시작하기
 
@@ -43,6 +43,13 @@ tar -xzf IVA-View-Linux-x86_64.tar.gz
 경로를 인자로 주면 파일을 바로 엽니다. 예를 들어 `./IVAView/iva-view "./data/sample.mat"`처럼 실행합니다. 배열 파일을 읽을 때 필요한 `Codecs` 폴더를 실행 파일과 함께 두세요. 설치 프로그램이나 시스템 기본 앱 변경은 없습니다. 삭제하려면 앱을 종료한 뒤 압축을 푼 폴더를 제거합니다.
 
 Linux에서는 JPEG, PNG, BMP, ICO, TIFF와 GIF, WebP, APNG, SVG, EXR 및 배열 형식을 지원합니다. 아래 Windows 표의 HEIC·HEIF, AVIF, JPEG XL, PSD, 카메라 RAW 디코더와 탐색기 통합은 Linux 빌드에 포함되지 않습니다.
+
+## 화면 배율과 해상도
+
+창을 처음 열 때 모니터의 배율과 해상도에 맞춰 크기를 정합니다. **Settings → General → Remember window size and position**을 켜면 저장한 창 크기를 모니터 배율에 맞춰 복원합니다.
+
+- `1`은 기본 픽셀 모드에서 이미지 한 픽셀을 화면 한 픽셀에 맞춥니다. 창 크기를 바꿔도 이 배율을 유지합니다.
+- `F`는 창에 맞춰 이미지 전체를 표시합니다. 화면이 좁으면 **Display**나 배열 작업창을 닫아 공간을 확보하세요.
 
 ## 사진 탐색
 

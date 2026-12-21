@@ -1,6 +1,6 @@
 # Code signing policy
 
-**Current status** — IVA View is preparing to apply to the [SignPath Foundation](https://signpath.org/terms). Windows Beta 1 is unsigned. GitHub build attestations identify the build workflow and commit. They do not establish a Windows publisher identity.
+**Current status** — IVA View has applied to the [SignPath Foundation](https://signpath.org/terms). Windows Beta 1 and Beta 2 are unsigned. GitHub build attestations identify the build workflow and commit. They do not establish a Windows publisher identity.
 
 If approved, the following credit will apply to Windows releases explicitly marked as signed.
 

@@ -2,6 +2,7 @@
 <h1 align="center">IVA View</h1>
 <p align="center"><strong>A fast image viewer for everyday photos, microscopy stacks and multidimensional arrays</strong></p>
 <p align="center">
+  <a href="https://github.com/kygwow/IVAView/releases">Download</a> ·
   <a href="#image-view">Image View</a> ·
   <a href="#scientific-images">Scientific Images</a> ·
   <a href="#array-view">Array View</a> ·

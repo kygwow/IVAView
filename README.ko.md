@@ -2,6 +2,7 @@
 <h1 align="center">IVA View</h1>
 <p align="center"><strong>현미경 스택과 다차원 배열까지 지원하는 빠른 범용 이미지 뷰어</strong></p>
 <p align="center">
+  <a href="https://github.com/kygwow/IVAView/releases">다운로드</a> ·
   <a href="#image-view">Image View</a> ·
   <a href="#scientific-images">과학 이미지</a> ·
   <a href="#array-view">Array View</a> ·
