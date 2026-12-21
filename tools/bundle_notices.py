@@ -17,7 +17,10 @@ def read(file):
 
 
 def supplement(name, expression):
-    if name == "malloc_buf":
+    if name == "drm-fourcc":
+        # The 2.2.0 crate declares MIT and names the author but omits the text.
+        yield read(EXTRA / "objc-old.txt").replace("Steven Sheldon", "Daniel Franklin")
+    elif name == "malloc_buf":
         yield read(EXTRA / "malloc.txt")
     elif name in {"block", "dispatch"}:
         yield read(EXTRA / "objc-old.txt")

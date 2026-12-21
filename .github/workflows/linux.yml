@@ -1,0 +1,74 @@
+name: Linux portable
+on:
+  workflow_dispatch:
+    inputs:
+      source:
+        type: choice
+        options: [main, beta1]
+        default: main
+        description: Source revision
+permissions:
+  contents: read
+  attestations: write
+  id-token: write
+jobs:
+  linux:
+    if: github.repository == 'kygwow/IVAView' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-22.04
+    timeout-minutes: 55
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - name: Use the original beta sources with current packaging tools
+        if: inputs.source == 'beta1'
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: 951a17fdee411a74306d38d155ddc39d1329d0bc
+          path: beta
+          persist-credentials: false
+      - name: Install build and virtual display dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libxkbcommon-x11-0 libwayland-dev libx11-dev libxi-dev libxrandr-dev libxfixes-dev mesa-vulkan-drivers xvfb xauth
+      - name: Build portable archive
+        run: |
+          if [ "${{ inputs.source }}" = beta1 ]; then
+            cp tools/bundle_notices.py beta/tools/
+            cp packaging/linux.sh beta/packaging/
+            cd beta
+          fi
+          echo "SOURCE=$PWD" >> "$GITHUB_ENV"
+          git rev-parse HEAD
+          bash packaging/linux.sh
+      - name: Check the extracted package
+        run: |
+          mkdir -p "$RUNNER_TEMP/test build"
+          cd "$RUNNER_TEMP/test build"
+          tar xzf "$SOURCE/dist/IVA-View-Linux-x86_64.tar.gz"
+          for file in IVAView/iva-view IVAView/Codecs/*.so; do
+            ldd "$file" | tee libs.txt
+            if grep -q 'not found' libs.txt; then exit 1; fi
+          done
+          export XDG_RUNTIME_DIR=$(mktemp -d)
+          export WGPU_BACKEND=vulkan
+          for item in 'display orbit-rgb.ome.tif 320' 'mat-photo spiral.mat 192' 'array-line profile.csv 192' 'settings ../../src/icon.png 256'; do
+            read -r panel file size <<< "$item"
+            IVA_PANEL="$panel" IVA_SMOKE="$PWD/$panel.txt" timeout 90 xvfb-run -a ./IVAView/iva-view "$SOURCE/docs/examples/$file"
+            cat "$panel.txt"
+            grep -q "$size" "$panel.txt"
+            test -s "$panel.png"
+          done
+      - name: Run tests
+        run: cd "$SOURCE" && cargo test --release --locked -p iva-view -p iva-core
+      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6
+        with:
+          subject-path: ${{ env.SOURCE }}/dist/IVA-View-Linux-x86_64.tar.gz
+          create-storage-record: false
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: IVA-Linux-x86_64
+          path: ${{ env.SOURCE }}/dist/IVA-View-Linux-x86_64.tar.gz
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0
