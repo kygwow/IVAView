@@ -30,7 +30,7 @@ jobs:
       - name: Install build and virtual display dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y libxkbcommon-x11-0 libwayland-dev libx11-dev libxi-dev libxrandr-dev libxfixes-dev mesa-vulkan-drivers xvfb xauth
+          sudo apt-get install -y python3-h5py python3-numpy libxkbcommon-x11-0 libwayland-dev libx11-dev libxi-dev libxrandr-dev libxfixes-dev mesa-vulkan-drivers xvfb xauth
       - name: Build portable archive
         run: |
           if [ "${{ inputs.source }}" = beta1 ]; then
@@ -52,13 +52,30 @@ jobs:
           done
           export XDG_RUNTIME_DIR=$(mktemp -d)
           export WGPU_BACKEND=vulkan
-          for item in 'display orbit-rgb.ome.tif 320' 'mat-photo spiral.mat 192' 'array-line profile.csv 192' 'settings ../../src/icon.png 256'; do
+          /usr/bin/python3 - <<'PY'
+          import h5py, numpy as np
+          x = np.arange(31 * 47, dtype=np.float32).reshape(31, 47)
+          with h5py.File('sample.h5', 'w') as f:
+              f['image'] = x
+          np.save('sample.npy', x)
+          PY
+          cp "$SOURCE"/docs/examples/{orbit-rgb.ome.tif,spiral.mat,profile.csv} .
+          cp "$SOURCE/src/icon.png" .
+          for item in 'display orbit-rgb.ome.tif 320' 'mat-photo spiral.mat 192' 'array-line profile.csv 192' 'settings icon.png 256' 'mat-photo sample.h5 47' 'mat-photo sample.npy 47'; do
             read -r panel file size <<< "$item"
-            IVA_PANEL="$panel" IVA_SMOKE="$PWD/$panel.txt" timeout 90 xvfb-run -a ./IVAView/iva-view "$SOURCE/docs/examples/$file"
-            cat "$panel.txt"
-            grep -q "$size" "$panel.txt"
-            test -s "$panel.png"
+            IVA_PANEL="$panel" IVA_SMOKE="$PWD/$file.txt" timeout 90 xvfb-run -a ./IVAView/iva-view "$PWD/$file"
+            cat "$file.txt"
+            grep -Fq "$size" "$file.txt"
+            test -s "$file.png"
           done
+          if [ "${{ inputs.source }}" = main ]; then
+            for spec in '960x700 2 mat-photo spiral.mat' '1920x1080 1.5 display orbit-rgb.ome.tif' '3840x2160 2 settings icon.png'; do
+              read -r screen dpi panel file <<< "$spec"
+              IVA_SCREEN="$screen" IVA_DPI="$dpi" IVA_PANEL="$panel" IVA_SMOKE="$PWD/$screen.txt" timeout 90 xvfb-run -a ./IVAView/iva-view "$PWD/$file"
+              test -s "$screen.png"
+              echo "Rendered $panel at $screen scale $dpi"
+            done
+          fi
       - name: Run tests
         run: cd "$SOURCE" && cargo test --release --locked -p iva-view -p iva-core
       - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6

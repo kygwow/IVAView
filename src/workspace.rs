@@ -313,7 +313,15 @@ impl App {
             } else {
                 12.
             };
-            let free = size.x - left - if self.inspector { 322. } else { 0. };
+            // Reserve the color scale before sizing the workspace on narrow/high-DPI windows.
+            let reserve = if self.inspector {
+                322.
+            } else if m.bar && !m.panel_view() {
+                112.
+            } else {
+                0.
+            };
+            let free = size.x - left - reserve;
             let stacked = m.panel_view() && free < 560.;
             let suggested = if m.panel_view() && !stacked {
                 (free * 0.39).clamp(245., 414.)
@@ -539,6 +547,7 @@ impl App {
         }
         if !m.panel_view()
             && m.bar
+            && m.bounds.is_none_or(|r| r.right() + 114. <= size.x)
             && !self.inspector
             && !self.tools.display_hover
             && self.frame.is_some()

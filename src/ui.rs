@@ -507,11 +507,14 @@ impl App {
         }
         if self.tools.menu {
             egui::Window::new("Commands")
+                .order(egui::Order::Foreground)
                 .frame(card(ctx).inner_margin(10))
                 .resizable(false)
                 .default_width(202.)
                 .collapsible(false)
                 .show(ctx, |ui| self.menu(ui, ctx, &f, sz));
+            // Keep the stack transport and Display from covering the keyboard menu.
+            return;
         }
         let pointer = ctx.pointer_hover_pos();
         let bottom = if !self.nav.grid

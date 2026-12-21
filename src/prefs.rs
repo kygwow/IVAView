@@ -83,6 +83,7 @@ pub struct Prefs {
     pub seconds: u32,
     pub filters: [usize; 2],
     pub cache: usize,
+    pub geometry_scale: Option<f64>,
     pub geometry: Option<(i32, i32, u32, u32)>,
     pub display_height: Option<f32>,
     pub array_size: [Option<f32>; 2],
@@ -106,6 +107,7 @@ impl Default for Prefs {
             seconds: 3,
             filters: [0; 2],
             cache: 96,
+            geometry_scale: None,
             geometry: None,
             display_height: None,
             array_size: [None; 2],
@@ -197,6 +199,7 @@ impl App {
         self.pref.fps = self.fps;
         if let Some(w) = &self.win {
             if !self.pref.remember {
+                self.pref.geometry_scale = None;
                 self.pref.geometry = None
             } else if !w.is_maximized()
                 && w.fullscreen().is_none()
@@ -204,6 +207,7 @@ impl App {
             {
                 if let Ok(pos) = w.outer_position() {
                     let s = w.inner_size();
+                    self.pref.geometry_scale = Some(w.scale_factor());
                     self.pref.geometry = Some((pos.x, pos.y, s.width, s.height));
                 }
             }

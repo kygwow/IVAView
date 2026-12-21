@@ -200,6 +200,12 @@ impl App {
         }
     }
     pub fn menu(&mut self, ui: &mut Ui, ctx: &egui::Context, f: &Frame, sz: Vec2) {
+        egui::ScrollArea::vertical()
+            .max_height((ctx.screen_rect().height() - 80.).max(90.))
+            .auto_shrink([true, true])
+            .show(ui, |ui| self.menu_items(ui, ctx, f, sz));
+    }
+    fn menu_items(&mut self, ui: &mut Ui, ctx: &egui::Context, f: &Frame, sz: Vec2) {
         ui.set_min_width(202.);
         ui.spacing_mut().item_spacing.y = 3.;
         ui.spacing_mut().button_padding.y = 2.;

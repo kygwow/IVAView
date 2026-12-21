@@ -686,3 +686,18 @@ fn rgb_balance_preserves_raw_and_alpha() {
         View::default().display_pixel(&gray, Vec2::ZERO).0
     );
 }
+
+#[test]
+fn native_pixels_and_probe_match_fractional_ui_scaling() {
+    let frame = Frame::new(256, 128, Pixels::Color(vec![0; 256 * 128 * 4])).unwrap();
+    for dpi in [1., 1.25, 1.5, 1.75, 2., 2.5, 3.] {
+        let size = vec2(800., 600.) * dpi;
+        let mut view = View::default();
+        view.zoom /= view.scale(&frame, size);
+        let p = view.params(&frame, size);
+        assert!((p[2] - 1.).abs() < 1e-5);
+        let pointer = (size * 0.5 + vec2(5.5, -7.5)) / dpi;
+        let point = view.image_point(&frame, size, pointer * dpi);
+        assert_eq!(view.source(&frame, point), Some(56 * 256 + 133));
+    }
+}

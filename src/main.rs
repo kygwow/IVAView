@@ -26,6 +26,7 @@ mod tests;
 mod ui;
 mod updates;
 mod view;
+mod window_size;
 mod workspace;
 use data::{Frame, Stack};
 use egui::{vec2, Vec2};
@@ -380,6 +381,22 @@ impl App {
         }
         let state = self.gui.as_mut().unwrap();
         let mut input = state.take_egui_input(&win);
+        if self.perf.target.is_some() {
+            // Exercise fractional UI scales without changing desktop preferences.
+            if let Ok(value) = std::env::var("IVA_DPI") {
+                let scale: f32 = value.parse().unwrap();
+                assert!((0.75..=4.).contains(&scale));
+                input
+                    .viewports
+                    .get_mut(&egui::ViewportId::ROOT)
+                    .unwrap()
+                    .native_pixels_per_point = Some(scale);
+                input.screen_rect = Some(egui::Rect::from_min_size(
+                    egui::Pos2::ZERO,
+                    vec2(size.width as f32, size.height as f32) / scale,
+                ));
+            }
+        }
         let ctx = state.egui_ctx().clone();
         self.handle_tab(&mut input, &ctx);
         let output = ctx.run(input, |ctx| {
@@ -492,23 +509,15 @@ impl ApplicationHandler<Msg> for App {
             .with_title(self.title())
             .with_visible(!bench)
             .with_inner_size(winit::dpi::PhysicalSize::new(1184, 761));
-        if !bench && self.pref.remember {
-            if let Some((x, y, width, height)) = self.pref.geometry {
-                if el.available_monitors().any(|m| {
-                    let p = m.position();
-                    let sz = m.size();
-                    x >= p.x
-                        && y >= p.y
-                        && x < p.x + sz.width as i32 - 80
-                        && y < p.y + sz.height as i32 - 32
-                }) {
-                    attr = attr
-                        .with_position(winit::dpi::PhysicalPosition::new(x, y))
-                        .with_inner_size(winit::dpi::PhysicalSize::new(
-                            width.clamp(320, 16384),
-                            height.clamp(240, 16384),
-                        ));
-                }
+        if !bench {
+            attr = window_size::initial(el, attr, &self.pref);
+        } else if std::env::var_os("IVA_SMOKE").is_some() {
+            if let Ok(size) = std::env::var("IVA_SCREEN") {
+                let (width, height) = size.split_once('x').expect("IVA_SCREEN=WIDTHxHEIGHT");
+                attr = attr.with_inner_size(winit::dpi::PhysicalSize::new(
+                    width.parse::<u32>().unwrap(),
+                    height.parse::<u32>().unwrap(),
+                ));
             }
         }
         let w = Arc::new(el.create_window(attr).unwrap());
@@ -878,8 +887,41 @@ impl ApplicationHandler<Msg> for App {
                     self.tools.loading.tick(now + Duration::from_secs(1));
                 }
                 self.perf.prepare(self.gpu.as_ref().unwrap());
+                if std::env::var_os("IVA_DPI").is_some() {
+                    self.draw();
+                    self.draw();
+                }
                 self.draw();
                 self.draw();
+                if let Ok(dpi) = std::env::var("IVA_DPI") {
+                    let dpi = dpi.parse::<f32>().unwrap();
+                    let ctx = self.gui.as_ref().unwrap().egui_ctx();
+                    assert!((ctx.pixels_per_point() - dpi).abs() < 0.001);
+                    let screen = ctx.screen_rect().expand(1.);
+                    match std::env::var("IVA_PANEL").as_deref() {
+                        Ok("display") => assert!(self.tools.display_bounds.is_some()),
+                        Ok("mat-photo" | "mat-keep-matrix") => {
+                            assert!(self.mat.as_ref().and_then(|m| m.bounds).is_some())
+                        }
+                        Ok("settings" | "associations") => assert!(self.tools.settings),
+                        Ok("menu") => assert!(self.tools.menu),
+                        Ok("help") => assert!(self.tools.help),
+                        Ok("grid") => assert!(self.nav.grid),
+                        _ => {}
+                    }
+                    for bounds in [
+                        self.tools.display_bounds,
+                        self.mat.as_ref().and_then(|m| m.bounds),
+                    ]
+                    .into_iter()
+                    .flatten()
+                    {
+                        assert!(
+                            screen.contains_rect(bounds),
+                            "Panel {bounds:?} outside {screen:?}"
+                        );
+                    }
+                }
                 let g = self.gpu.as_ref().unwrap();
                 g.device.poll(wgpu::Maintain::Wait);
                 let rendered = ms(self.start);
@@ -999,6 +1041,7 @@ impl ApplicationHandler<Msg> for App {
             }
             WindowEvent::DroppedFile(path) => self.open(path),
             WindowEvent::RedrawRequested if self.args.is_empty() => self.draw(),
+            WindowEvent::ScaleFactorChanged { .. } => w.request_redraw(),
             WindowEvent::Resized(s) => {
                 if let Some(g) = &mut self.gpu {
                     g.configure(s.width, s.height);

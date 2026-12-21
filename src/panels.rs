@@ -609,6 +609,8 @@ impl App {
                 .frame(card(ctx))
                 .anchor(Align2::CENTER_CENTER, Vec2::ZERO)
                 .vscroll(true)
+                .max_height((ctx.screen_rect().height() - 96.).max(72.))
+                .max_width((ctx.screen_rect().width() - 60.).max(240.))
                 .show(ctx, |ui| {
                     self.pref.input.help(ui);
                     ui.separator();
