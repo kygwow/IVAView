@@ -29,6 +29,21 @@ Apple Silicon과 macOS 14 이상을 대상으로 한 실험 버전입니다. DMG
 
 > 이 베타의 Windows 실행 파일은 미서명이며 Mac 앱에는 임시 서명만 적용되어 있습니다. 다운로드 검증 방법과 Mac 실행 시 유의 사항은 [릴리스 안내](https://github.com/kygwow/IVAView/releases/tag/v0.6.0-beta.1)를 확인하세요.
 
+## Linux에서 시작하기
+
+Linux x86-64 실험판은 Ubuntu 22.04의 가상 X11 화면과 Mesa Vulkan 환경에서 검증했습니다. 실행에 Vulkan 드라이버가 필요합니다. 파일 선택 창에는 데스크톱 포털, 수동 업데이트 확인에는 `curl`을 사용합니다. [직접 빌드하는 방법](BUILD.md#linux-x86-64)도 제공합니다.
+
+압축 파일이 있는 폴더에서 다음 명령을 실행합니다.
+
+```bash
+tar -xzf IVA-View-Linux-x86_64.tar.gz
+./IVAView/iva-view
+```
+
+경로를 인자로 주면 파일을 바로 엽니다. 예를 들어 `./IVAView/iva-view "./data/sample.mat"`처럼 실행합니다. 배열 파일을 읽을 때 필요한 `Codecs` 폴더를 실행 파일과 함께 두세요. 설치 프로그램이나 시스템 기본 앱 변경은 없습니다. 삭제하려면 앱을 종료한 뒤 압축을 푼 폴더를 제거합니다.
+
+Linux에서는 JPEG, PNG, BMP, ICO, TIFF와 GIF, WebP, APNG, SVG, EXR 및 배열 형식을 지원합니다. 아래 Windows 표의 HEIC·HEIF, AVIF, JPEG XL, PSD, 카메라 RAW 디코더와 탐색기 통합은 Linux 빌드에 포함되지 않습니다.
+
 ## 사진 탐색
 
 | 위치 | 기능 |

@@ -32,6 +32,23 @@ bash build.sh
 
 The target is a locally signed disk image. Developer ID signing and notarization are not configured. Verify Finder opening, Quick Look, Metal rendering, display scaling and trackpad navigation on a Mac before considering distribution.
 
+## Linux x86-64
+
+Experimental portable archive. Use current stable Rust, a C/C++ toolchain, CMake, Python 3 and a Vulkan-capable desktop. The [Linux workflow](../.github/workflows/linux.yml) exercises Ubuntu 22.04 with Xvfb and Mesa. Hardware GPU drivers and native Wayland sessions require separate testing.
+
+```bash
+sudo apt-get install build-essential cmake pkg-config python3 libwayland-dev libxkbcommon-x11-0 libx11-dev libxi-dev libxrandr-dev libxfixes-dev
+bash packaging/linux.sh
+tar xzf dist/IVA-View-Linux-x86_64.tar.gz -C dist
+./dist/IVAView/iva-view docs/examples/spiral.mat
+```
+
+Keep both shared libraries in `Codecs/` next to the executable. The file picker uses the desktop portal. Manual update checks require `/usr/bin/curl`. There is no shell extension or installer. For the format differences, see [Linux formats](FORMATS.md#linux).
+
+## Display scaling checks
+
+After `build.ps1`, run `./tools/verify-dpi.ps1` in PowerShell on Windows. The script starts a hidden viewer for each combination of physical window size and simulated pixels per point. Captures and stderr are written to `target/dpi/`. Inspect the menu, Display grip, workspace, color scale and stack transport. The smoke overrides apply only in capture mode. To test a real DPI transition, move a window between monitors with different desktop scales, then close and reopen it. Check the restored title bar, 100% image scale and pixel probe.
+
 ## Reproduce the checks
 
 ```powershell

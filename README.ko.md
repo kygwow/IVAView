@@ -70,7 +70,7 @@ Set-Location IVAView
 
 처음 빌드할 때 외부 코덱 파일을 내려받아 해시를 검사합니다. 실행 파일을 옮길 때는 `Codecs` 폴더와 `IVAThumb.dll`을 함께 옮기세요. 선택 사항인 IVA Analysis 연동은 별도 설치 시에만 작동합니다.
 
-Apple Silicon Mac용 빌드 명령은 `bash build.sh`입니다. macOS 지원은 실험 단계입니다.
+Apple Silicon Mac에서는 `bash build.sh`, Linux x86-64에서는 `bash packaging/linux.sh`로 빌드합니다. 두 플랫폼의 지원은 실험 단계입니다. [Linux 실행 환경과 사용법](docs/GUIDE.ko.md#linux에서-시작하기)을 확인하세요.
 
 [빌드·검증 안내](docs/BUILD.md) · [외부 구성 요소](THIRD_PARTY.md) · [연구실](https://iilab.io/)
 

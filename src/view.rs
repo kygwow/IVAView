@@ -9,6 +9,8 @@ pub struct View {
     pub turns: u8,
     pub flip: [bool; 2],
     pub clipping: bool,
+    /// Zoom in physical pixels per sample instead of multiples of the fitted size.
+    pub absolute_zoom: bool,
     pub zoom: f32,
     pub pan: Vec2,
     pub range: [f32; 2],
@@ -25,6 +27,7 @@ impl Default for View {
             turns: 0,
             flip: [false; 2],
             clipping: false,
+            absolute_zoom: false,
             zoom: 1.,
             pan: Vec2::ZERO,
             range: [0., 255.],
@@ -36,7 +39,13 @@ impl Default for View {
     }
 }
 impl View {
+    pub fn actual_pixels(&mut self) {
+        self.absolute_zoom = true;
+        self.zoom = 1.;
+        self.pan = Vec2::ZERO;
+    }
     pub fn fit(&mut self) {
+        self.absolute_zoom = false;
         self.zoom = 1.;
         self.pan = Vec2::ZERO;
     }
@@ -52,12 +61,20 @@ impl View {
         (screen - Vec2::new(p[0], p[1])) / Vec2::new(p[2], p[15])
     }
     pub fn scale(&self, f: &Frame, size: Vec2) -> f32 {
+        if self.absolute_zoom {
+            return self.zoom;
+        }
         let d = self.dim(f) * self.stretch();
         (size.x / d.x).min(size.y / d.y) * self.zoom
     }
     pub fn params(&self, f: &Frame, size: Vec2) -> [f32; 16] {
         let s = self.stretch() * self.scale(f, size);
         let o = (size - self.dim(f) * s) * 0.5 + self.pan;
+        let o = if self.absolute_zoom && s == Vec2::splat(1.) {
+            o.round()
+        } else {
+            o
+        };
         [
             o.x,
             o.y,

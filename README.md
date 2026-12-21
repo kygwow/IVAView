@@ -70,7 +70,7 @@ Set-Location IVAView
 
 The first build downloads and verifies external codec archives. Keep `Codecs/` and `IVAThumb.dll` beside the executable. The optional **IVA Analysis** command works only with a separately installed companion.
 
-For the experimental Apple Silicon build, run `bash build.sh`.
+For Apple Silicon, run `bash build.sh`. For Linux x86-64, run `bash packaging/linux.sh`. Both builds are experimental. See the [Linux requirements](docs/BUILD.md#linux-x86-64) before building.
 
 [Build and test guide](docs/BUILD.md) · [Third-party components](THIRD_PARTY.md) · [Lab website](https://iilab.io/)
 

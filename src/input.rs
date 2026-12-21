@@ -273,8 +273,7 @@ impl App {
                 if s == 1. {
                     self.view.fit()
                 } else {
-                    self.view.zoom /= s;
-                    self.view.pan = Vec2::ZERO;
+                    self.view.actual_pixels();
                 }
             }
             Click::Inspector => self.inspector ^= true,

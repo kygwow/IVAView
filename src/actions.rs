@@ -85,7 +85,7 @@ impl App {
             }
         }
     }
-    pub fn keys(&mut self, ctx: &egui::Context, f: &Frame, sz: Vec2) {
+    pub fn keys(&mut self, ctx: &egui::Context, f: &Frame) {
         let k = |key| ctx.input(|i| i.key_pressed(key));
         let m = ctx.input(|i| i.modifiers);
         self.tools.hold =
@@ -125,8 +125,7 @@ impl App {
             self.view.fit()
         }
         if k(Key::Num1) {
-            self.view.zoom /= self.view.scale(f, sz);
-            self.view.pan = Vec2::ZERO
+            self.view.actual_pixels();
         }
         if k(Key::A) {
             if m.shift {
@@ -241,10 +240,7 @@ impl App {
         item!(ui, "Pin Display", "Tab", self.inspector = !self.inspector);
         item!(ui, "Full screen", "F11", self.fullscreen());
         item!(ui, "Fit to window", "F", self.view.fit());
-        item!(ui, "Actual pixels", "1", {
-            self.view.zoom /= self.view.scale(f, sz);
-            self.view.pan = Vec2::ZERO
-        });
+        item!(ui, "Actual pixels", "1", self.view.actual_pixels());
         ui.menu_button("Transparency background", |ui| {
             for (value, label) in prefs::Background::OPTIONS {
                 if ui

@@ -78,6 +78,10 @@ Common formats include PNG, JPEG, BMP, ICO and TIFF. Compatible OME-TIFF stacks 
 
 Windows builds include optional decoders for GIF, WebP, APNG, SVG, HEIC, AVIF, JPEG XL, camera RAW, PSD and EXR. RAW displays a developed image and PSD displays a merged composite. On macOS, several formats depend on system ImageIO support. Rendered colors are for inspection. Check the source data for quantitative results.
 
+## Linux
+
+The x86-64 build uses portable readers for TIFF stacks, PNG, JPEG, BMP, ICO, GIF, WebP, APNG, SVG and EXR. Keep the bundled array libraries beside the viewer in `Codecs/`. Camera RAW, JPEG XL, HEIC/HEIF, AVIF and PSD decoding are unavailable on Linux. See [build and launch instructions](BUILD.md#linux-x86-64).
+
 ## Windows integration
 
 Move the application to its final folder before registering file types. In **Settings → File types**, register the desired extensions, then select the default application in Windows. Registration alone does not override user defaults. Unregister the optional Explorer thumbnail provider before moving the files.

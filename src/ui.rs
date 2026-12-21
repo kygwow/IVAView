@@ -153,9 +153,7 @@ impl App {
                                         self.view.fit();
                                     }
                                     if ui.button("100%").clicked() {
-                                        self.view.zoom /=
-                                            self.view.scale(f, size * ctx.pixels_per_point());
-                                        self.view.pan = Vec2::ZERO;
+                                        self.view.actual_pixels();
                                     }
                                     if ui.button("Reset display").clicked() {
                                         self.reset_display(f);
@@ -503,7 +501,7 @@ impl App {
             return;
         };
         if !ctx.wants_keyboard_input() && !self.tools.menu && !ctx.memory(|m| m.any_popup_open()) {
-            self.keys(ctx, &f, sz);
+            self.keys(ctx, &f);
         }
         if self.tools.menu {
             egui::Window::new("Commands")
