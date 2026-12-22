@@ -36,6 +36,9 @@ WizardStyle=modern
 Source: "{#Stage}\*"; DestDir: "{app}"; Excludes: "IVAView.exe"; Flags: recursesubdirs ignoreversion
 Source: "{#Stage}\IVAView.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#Manifest}"; Flags: dontcopy
+#ifndef Sandbox
+Source: "..\src\IVAView.ico"; DestDir: "{localappdata}\IVA\IVA View Rust\data"; Flags: ignoreversion onlyifdestfileexists uninsneveruninstall; Check: OwnsFileIcon
+#endif
 #ifdef FailUpgrade
 Source: "{tmp}\missing-test-file"; DestDir: "{app}"; Flags: external
 #endif
@@ -58,10 +61,8 @@ begin
   Result := ExpandConstant('{tmp}\view-old-') + IntToStr(I);
 end;
 
-procedure SaveOld(Name: String);
-var Dest: String;
+procedure SaveOld(Dest: String);
 begin
-  Dest := ExpandConstant('{app}\') + Name;
   if FileExists(Dest) then begin
     if not FileCopy(Dest, BackupName(Originals.Count), True) then
       RaiseException('Cannot back up ' + Dest);
@@ -81,6 +82,11 @@ function EqualValue(Key, Name, Value: String): Boolean;
 var S: String;
 begin
   Result := RegQueryStringValue(HKCU, Key, Name, S) and (CompareText(S, Value) = 0);
+end;
+
+function OwnsFileIcon: Boolean;
+begin
+  Result := EqualValue(Classes + 'IVA.View.Rust.Image\shell\open\command', '', ExpandConstant('"{app}\IVAView.exe" "%1"'));
 end;
 
 procedure RemoveValue(Key, Name, Value: String);
@@ -158,8 +164,11 @@ begin
     ExtractTemporaryFile('payload.txt');
     if not LoadStringsFromFile(ExpandConstant('{tmp}\payload.txt'), Files) then
       RaiseException('Missing package inventory');
-    for I := 0 to GetArrayLength(Files)-1 do SaveOld(Files[I]);
+    for I := 0 to GetArrayLength(Files)-1 do SaveOld(ExpandConstant('{app}\') + Files[I]);
     Integration(False);
+#ifndef Sandbox
+    if OwnsFileIcon then SaveOld(ExpandConstant('{localappdata}\IVA\IVA View Rust\data\IVAView.ico'));
+#endif
   except
     Result := GetExceptionMessage;
   end;
