@@ -8,7 +8,7 @@ name = "iva-view"
 repository = "https://github.com/kygwow/IVAView"
 description = "Desktop viewer for scientific images and multidimensional arrays"
 publish = false
-version = "0.6.0-beta.2"
+version = "0.6.0-beta.3"
 edition = "2021"
 
 [target.'cfg(windows)'.build-dependencies]
@@ -39,6 +39,7 @@ directories="6"
 softbuffer="0.4"
 
 [target.'cfg(windows)'.dependencies]
+sha2 = "0.10"
 winreg={version="0.55", features=["transactions"]}
 
 [dev-dependencies]

@@ -1,14 +1,22 @@
 # IVA View 사용 안내서
 
-**0.6.0 Beta 2** · [다운로드](https://github.com/kygwow/IVAView/releases/tag/v0.6.0-beta.2) · [지원 형식](#지원-형식) · [단축키](#단축키) · [English reference](FORMATS.md)
+**0.6.0 Beta 3** · [공개된 버전 다운로드](https://github.com/kygwow/IVAView/releases) · [지원 형식](#지원-형식) · [단축키](#단축키) · [English reference](FORMATS.md)
 
 IVA View는 사진을 빠르게 넘겨 보고, 현미경 스택의 단면과 다차원 배열의 원본 값을 확인할 수 있는 데스크톱 뷰어입니다.
+
+## Windows 설치와 업데이트
+
+Beta 3부터 **Setup**과 **Portable** 중 하나를 사용합니다. 두 패키지 모두 코덱을 포함합니다. 설치형은 사용자 계정의 `%LOCALAPPDATA%\Programs\IVA\View`에 설치되고 시작 메뉴에 표시됩니다. 기존 IVA 폴더의 파일 연결과 TIFF 미리보기는 등록된 경우에만 새 경로로 옮깁니다.
+
+**Settings → About → Check for updates**에서 새 버전을 확인합니다. 베타도 받으려면 **Include beta releases**를 켭니다. 설치형에서 **Download**로 내려받아 검증한 후 다른 IVA View 창을 닫고 **Install and restart**를 누르세요. 포터블은 새 폴더에 압축을 풀어 확인한 후 기존 위치의 파일을 교체합니다.
+
+설치형은 **Settings → About → Uninstall IVA View** 또는 Windows의 **설치된 앱**에서 제거합니다. 기존 설정과 즐겨찾기를 남길 수 있습니다. IVA Analysis와 공유하는 상위 폴더는 삭제하지 마세요.
 
 ## Windows 파일 연결
 
 **이미지 위에서 우클릭 → Settings… → File types**로 들어갑니다. 설정은 `Ctrl+,`로도 열 수 있습니다.
 
-1. **실행할 폴더를 먼저 정합니다.** Windows x64 ZIP을 모두 풀고 `IVAView.exe`를 실행합니다. 코덱은 이미 들어 있습니다. 실행 파일과 `Codecs` 폴더, `IVAThumb.dll`을 함께 두세요.
+1. **실행할 폴더를 먼저 정합니다.** 설치형은 시작 메뉴에서 실행합니다. 포터블은 ZIP을 모두 풀고 `IVAView.exe`를 실행합니다. 코덱은 이미 들어 있습니다. 실행 파일과 `Codecs` 폴더, `IVAThumb.dll`을 함께 두세요.
 2. **확장자를 등록합니다.** 아래 표에서 원하는 방법을 하나 선택합니다. 이 단계에서 현재 사용자 계정의 ‘연결 프로그램’ 목록에 IVA View가 추가됩니다.
 3. **기본 앱을 지정합니다.** **Windows defaults…**를 눌러 Windows 설정에서 원하는 확장자의 기본 앱을 **IVA View**로 선택합니다. 등록만 하면 기존 기본 앱이 유지됩니다.
 4. 탐색기에서 해당 확장자의 파일을 더블클릭해 확인합니다. 한 번만 열 때는 파일을 우클릭하고 **연결 프로그램 → IVA View**를 선택합니다.
@@ -27,7 +35,7 @@ IVA View는 사진을 빠르게 넘겨 보고, 현미경 스택의 단면과 다
 
 Apple Silicon과 macOS 14 이상을 대상으로 한 실험 버전입니다. DMG를 열어 **IVA View**를 **Applications**로 복사한 뒤 실행합니다. Windows의 **File types** 탭은 Mac에 표시되지 않습니다.
 
-> 이 베타의 Windows 실행 파일은 미서명이며 Mac 앱에는 임시 서명만 적용되어 있습니다. 다운로드 검증 방법과 Mac 실행 시 유의 사항은 [릴리스 안내](https://github.com/kygwow/IVAView/releases/tag/v0.6.0-beta.2)를 확인하세요.
+> 현재 Windows 실행 파일은 미서명이며 Mac 앱에는 임시 서명만 적용되어 있습니다. 다운로드 검증 방법과 Mac 실행 시 유의 사항은 [릴리스 안내](https://github.com/kygwow/IVAView/releases)를 확인하세요.
 
 ## Linux에서 시작하기
 

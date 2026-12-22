@@ -77,6 +77,7 @@ pub struct Prefs {
     pub theme: Theme,
     pub background: Background,
     pub input: crate::input::Map,
+    pub beta_updates: bool,
     pub pin_stack: bool,
     pub remember: bool,
     pub osd: bool,
@@ -101,6 +102,7 @@ impl Default for Prefs {
             array_view: Default::default(),
             background: Default::default(),
             input: Default::default(),
+            beta_updates: false,
             pin_stack: false,
             remember: true,
             osd: true,
@@ -126,7 +128,7 @@ impl Prefs {
     pub fn beside_tree(&self, window: f32) -> f32 {
         self.folder_width(window) + 44.
     }
-    fn path() -> Option<PathBuf> {
+    pub(crate) fn path() -> Option<PathBuf> {
         if std::env::var_os("IVA_SMOKE").is_some() {
             return None;
         }
@@ -395,7 +397,12 @@ fn analysis_command(viewer: &std::path::Path) -> Option<std::process::Command> {
             .nth(3)?
             .join("IVA Analysis.app/Contents/MacOS/IVA Analysis")
     } else {
-        folder.join("IVA Analysis/IVAAnalysis.exe")
+        let local = folder.join("IVA Analysis/IVAAnalysis.exe");
+        if !local.is_file() && folder.ends_with("IVA/View") {
+            folder.parent()?.join("IVA Analysis/IVAAnalysis.exe")
+        } else {
+            local
+        }
     };
     installed
         .is_file()
@@ -422,5 +429,18 @@ fn packaged_analysis_launcher() {
     let cmd = analysis_command(&viewer).unwrap();
     assert_eq!(cmd.get_program(), app.as_os_str());
     assert_eq!(cmd.get_args().count(), 0);
+    if cfg!(windows) {
+        let suite = dir.join("IVA");
+        let sibling = suite.join("IVA Analysis/IVAAnalysis.exe");
+        std::fs::create_dir_all(sibling.parent().unwrap()).unwrap();
+        std::fs::write(&sibling, []).unwrap();
+        assert_eq!(
+            analysis_command(&suite.join("View/IVAView.exe"))
+                .unwrap()
+                .get_program(),
+            sibling.as_os_str()
+        );
+        std::fs::remove_file(sibling).unwrap();
+    }
     std::fs::remove_file(app).unwrap();
 }

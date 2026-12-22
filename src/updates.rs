@@ -1,192 +1,406 @@
-//! User-initiated release lookup. No credentials, image paths or installation.
+//! Update checks and downloads only run in response to a user action.
+use semver::Version;
 use std::process::Command;
-
-pub const RELEASES: &str = "https://github.com/kygwow/IVAView/releases";
-const API: &str = "https://api.github.com/repos/kygwow/IVAView/releases/latest";
-
+const RELEASES: &str = "https://github.com/kygwow/IVAView/releases";
+const API: &str = "https://api.github.com/repos/kygwow/IVAView/releases?per_page=50";
+const SETUP: &str = "IVA-View-Setup-x64.exe";
+#[derive(serde::Deserialize)]
+struct Release {
+    tag_name: String,
+    draft: bool,
+    prerelease: bool,
+    #[serde(default)]
+    assets: Vec<Asset>,
+}
+#[derive(serde::Deserialize)]
+struct Asset {
+    name: String,
+    digest: Option<String>,
+    size: u64,
+}
 #[derive(Default)]
 pub enum State {
     #[default]
     Idle,
-    Checking,
+    Busy(&'static str),
     Done(String),
+    #[cfg(windows)]
+    Offer(String, String, u64),
+    #[cfg(windows)]
+    Ready(String, tempfile::TempDir, String),
+}
+
+fn curl() -> Option<Command> {
+    #[cfg(windows)]
+    let mut cmd = {
+        use std::os::windows::process::CommandExt;
+        let mut c = Command::new(
+            std::path::PathBuf::from(std::env::var_os("SystemRoot")?).join("System32/curl.exe"),
+        );
+        c.creation_flags(0x08000000);
+        c
+    };
+    #[cfg(not(windows))]
+    let mut cmd = Command::new("/usr/bin/curl");
+    cmd.args([
+        "-q",
+        "-fsS",
+        "--proto",
+        "=https",
+        "--proto-redir",
+        "=https",
+        "--connect-timeout",
+        "8",
+        "-A",
+        "IVAView",
+    ]);
+    Some(cmd)
+}
+
+fn choose(body: &[u8], beta: bool, installed: bool) -> State {
+    let Ok(list) = serde_json::from_slice::<Vec<Release>>(body) else {
+        return State::Done("Invalid GitHub release response.".into());
+    };
+    let best = list
+        .into_iter()
+        .filter_map(|r| {
+            let tag = r.tag_name.strip_prefix('v').unwrap_or(&r.tag_name);
+            if r.draft || tag.len() > 64 {
+                return None;
+            }
+            let v = Version::parse(tag).ok()?;
+            if !beta && (r.prerelease || !v.pre.is_empty()) {
+                return None;
+            }
+            Some((v, r))
+        })
+        .max_by(|a, b| a.0.cmp_precedence(&b.0));
+    let Some((version, release)) = best else {
+        return State::Done(
+            if beta {
+                "No published release found."
+            } else {
+                "No stable release found. Enable beta releases to check previews."
+            }
+            .into(),
+        );
+    };
+    let current = Version::parse(env!("CARGO_PKG_VERSION")).unwrap();
+    if !version.cmp_precedence(&current).is_gt() {
+        return State::Done(format!("No newer release · latest {version}"));
+    }
+    if installed {
+        if let Some(a) = release
+            .assets
+            .iter()
+            .find(|a| a.name == SETUP && a.size > 0 && a.size <= 256 * 1024 * 1024)
+        {
+            if let Some(hash) = a
+                .digest
+                .as_deref()
+                .and_then(|s| s.strip_prefix("sha256:"))
+                .filter(|s| s.len() == 64 && s.bytes().all(|b| b.is_ascii_hexdigit()))
+            {
+                #[cfg(windows)]
+                return State::Offer(release.tag_name, hash.into(), a.size);
+                #[cfg(not(windows))]
+                let _ = hash;
+            }
+        }
+    }
+    State::Done(format!(
+        "Version {version} available. Download manually from GitHub Releases."
+    ))
+}
+
+fn check(beta: bool, installed: bool) -> State {
+    if let Some(mut cmd) = curl() {
+        if let Ok(r) = cmd
+            .args(["--max-time", "20", "--max-filesize", "4194304", API])
+            .output()
+        {
+            if r.status.success() {
+                return choose(&r.stdout, beta, installed);
+            }
+        }
+    }
+    State::Done("GitHub check failed. Check your network or try again later.".into())
+}
+
+#[cfg(windows)]
+fn installed_dir() -> Option<std::path::PathBuf> {
+    let dir = directories::BaseDirs::new()?
+        .data_local_dir()
+        .join("Programs/IVA/View");
+    let exe = std::env::current_exe().ok()?;
+    (exe == dir.join("IVAView.exe") && dir.join("unins000.exe").is_file()).then_some(dir)
+}
+
+#[cfg(windows)]
+fn verified(path: &std::path::Path, hash: &str) -> Option<std::fs::File> {
+    use sha2::{Digest, Sha256};
+    use std::os::windows::fs::OpenOptionsExt;
+    let mut file = std::fs::OpenOptions::new()
+        .read(true)
+        .share_mode(1)
+        .open(path)
+        .ok()?;
+    let mut digest = Sha256::new();
+    std::io::copy(&mut file, &mut digest).ok()?;
+    format!("{:x}", digest.finalize())
+        .eq_ignore_ascii_case(hash)
+        .then_some(file)
+}
+
+#[cfg(windows)]
+fn cache() -> Option<std::path::PathBuf> {
+    Some(
+        directories::ProjectDirs::from("org", "IVA", "IVA View Rust")?
+            .data_local_dir()
+            .join("updates"),
+    )
+}
+
+// The setup bootstrapper keeps the file open until the relaunched viewer starts.
+#[cfg(windows)]
+pub fn after_restart() {
+    let _ = std::thread::Builder::new()
+        .name("update-cleanup".into())
+        .spawn(|| {
+            let Some(cache) = cache() else { return };
+            for _ in 0..15 {
+                std::thread::sleep(std::time::Duration::from_secs(1));
+                let Ok(items) = std::fs::read_dir(&cache) else {
+                    return;
+                };
+                let mut pending = false;
+                for item in items.flatten() {
+                    if !item
+                        .file_name()
+                        .to_string_lossy()
+                        .starts_with("IVAView-update-")
+                        || !item.file_type().is_ok_and(|t| t.is_dir())
+                    {
+                        continue;
+                    }
+                    let file = item.path().join(SETUP);
+                    if file.is_file() && std::fs::remove_file(file).is_err() {
+                        pending = true;
+                    }
+                    let _ = std::fs::remove_dir(item.path());
+                }
+                if !pending {
+                    break;
+                }
+            }
+        });
+}
+#[cfg(windows)]
+fn download(tag: String, hash: String, len: u64) -> State {
+    let failed =
+        || State::Done("Download or SHA-256 verification failed. Nothing was installed.".into());
+    let Some(cache) = cache() else {
+        return failed();
+    };
+    if std::fs::create_dir_all(&cache).is_err() {
+        return failed();
+    }
+    let Ok(dir) = tempfile::Builder::new()
+        .prefix("IVAView-update-")
+        .tempdir_in(cache)
+    else {
+        return failed();
+    };
+    let path = dir.path().join(SETUP);
+    let Some(mut cmd) = curl() else {
+        return failed();
+    };
+    if cmd
+        .args([
+            "-L",
+            "--max-redirs",
+            "4",
+            "--max-time",
+            "300",
+            "--max-filesize",
+            &len.to_string(),
+            "-o",
+        ])
+        .arg(&path)
+        .arg(format!("{RELEASES}/download/{tag}/{SETUP}"))
+        .status()
+        .is_ok_and(|s| s.success())
+        && path.metadata().is_ok_and(|m| m.len() == len)
+        && verified(&path, &hash).is_some()
+    {
+        State::Ready(tag, dir, hash)
+    } else {
+        failed()
+    }
 }
 
 impl State {
+    fn start(
+        &mut self,
+        proxy: &winit::event_loop::EventLoopProxy<crate::Msg>,
+        msg: &'static str,
+        work: impl FnOnce() -> State + Send + 'static,
+    ) {
+        let proxy = proxy.clone();
+        *self = Self::Busy(msg);
+        if std::thread::Builder::new()
+            .name("iva-update".into())
+            .spawn(move || {
+                let _ = proxy.send_event(crate::Msg::Release(work()));
+            })
+            .is_err()
+        {
+            *self = Self::Done("Cannot start update task.".into());
+        }
+    }
     pub fn show(
         &mut self,
         ui: &mut egui::Ui,
         proxy: &winit::event_loop::EventLoopProxy<crate::Msg>,
+        beta: &mut bool,
+        exporting: bool,
     ) {
-        ui.horizontal_wrapped(|ui| {
-            let busy = matches!(self, Self::Checking);
-            if ui
-                .add_enabled(
-                    !busy,
-                    egui::Button::new(if busy {
-                        "Checking…"
-                    } else {
-                        "Check for updates"
-                    }),
-                )
-                .on_hover_text("Check GitHub for the latest public release. Nothing is installed.")
-                .clicked()
-            {
-                let proxy = proxy.clone();
-                *self = Self::Checking;
-                if std::thread::Builder::new()
-                    .name("release-check".into())
-                    .spawn(move || {
-                        let _ = proxy.send_event(crate::Msg::Release(check()));
-                    })
-                    .is_err()
+        #[cfg(windows)]
+        let installed = installed_dir().is_some();
+        #[cfg(not(windows))]
+        let installed = false;
+        let busy = matches!(self, Self::Busy(_));
+        ui.add_enabled_ui(!busy, |ui| {
+            if ui.checkbox(beta, "Include beta releases").changed() {
+                *self = Self::Idle;
+            }
+            ui.horizontal_wrapped(|ui| {
+                if ui.button("Check for updates").clicked() {
+                    let b = *beta;
+                    self.start(proxy, "Checking GitHub…", move || check(b, installed));
+                }
+                ui.hyperlink_to("GitHub Releases", RELEASES);
+            });
+        });
+        match self {
+            Self::Done(s) => {
+                ui.label(s.as_str());
+            }
+            Self::Busy(s) => {
+                ui.label(*s);
+            }
+            #[cfg(windows)]
+            Self::Offer(tag, hash, len) => {
+                let (t, h, n) = (tag.clone(), hash.clone(), *len);
+                if ui
+                    .button(format!("Download {tag} · {:.1} MB", n as f64 / 1e6))
+                    .clicked()
                 {
-                    *self = Self::Done("Could not start the update check.".into());
+                    self.start(proxy, "Downloading and verifying…", move || {
+                        download(t, h, n)
+                    });
                 }
             }
-            ui.hyperlink_to("GitHub Releases", RELEASES);
-        });
-        if let Self::Done(message) = self {
-            ui.small(message.as_str());
+            #[cfg(windows)]
+            Self::Ready(tag, dir, hash) => {
+                ui.label(format!(
+                    "{tag} · SHA-256 verified. Close other IVA View windows first."
+                ));
+                if ui
+                    .add_enabled(!exporting, egui::Button::new("Install and restart"))
+                    .clicked()
+                {
+                    let path = dir.path().join(SETUP);
+                    let lock = verified(&path, hash);
+                    if lock.is_some()
+                        && installed
+                        && Command::new(&path)
+                            .current_dir(dir.path())
+                            .args(["/IVAUPDATE=1", "/SILENT", "/NORESTART"])
+                            .spawn()
+                            .is_ok()
+                    {
+                        // Inno must be able to read its own payload after the viewer exits.
+                        let old = std::mem::take(self);
+                        if let Self::Ready(_, folder, _) = old {
+                            let _ = folder.keep();
+                        }
+                        let _ = proxy.send_event(crate::Msg::MaintenanceExit);
+                    } else {
+                        *self = Self::Done("Could not verify or start Setup.".into());
+                    }
+                }
+            }
+            _ => {}
         }
-    }
-}
-
-fn check() -> String {
-    #[cfg(windows)]
-    let mut cmd = {
-        use std::os::windows::process::CommandExt;
-        let Some(root) = std::env::var_os("SystemRoot") else {
-            return "System curl unavailable. See GitHub Releases.".into();
-        };
-        let mut cmd = Command::new(std::path::PathBuf::from(root).join("System32/curl.exe"));
-        cmd.creation_flags(0x08000000);
-        cmd
-    };
-    #[cfg(not(windows))]
-    let mut cmd = Command::new("/usr/bin/curl");
-
-    // -q must come first: do not read user curl configuration or follow redirects.
-    let result = cmd
-        .args([
-            "-q",
-            "-s",
-            "--proto",
-            "=https",
-            "--connect-timeout",
-            "4",
-            "--max-time",
-            "10",
-            "--max-filesize",
-            "1048576",
-            "-A",
-            "IVAView",
-            "-H",
-            "Accept: application/vnd.github+json",
-            "-w",
-            "\n%{http_code}",
-            API,
-        ])
-        .output();
-    match result {
-        Ok(r) if r.status.success() => describe(&r.stdout),
-        _ => "Check failed. Try again or open GitHub Releases.".into(),
-    }
-}
-
-fn describe(output: &[u8]) -> String {
-    let invalid = "Could not verify the release version. See GitHub Releases.";
-    let mut parts = output.rsplitn(2, |&b| b == b'\n');
-    let (Some(status), Some(body)) = (parts.next(), parts.next()) else {
-        return invalid.into();
-    };
-    match status {
-        b"404" => return "No public release found. The repository may be private.".into(),
-        b"403" | b"429" => return "GitHub limited access. Try again later.".into(),
-        b"200" => {}
-        _ => return "GitHub unavailable. Try again later.".into(),
-    }
-    #[derive(serde::Deserialize)]
-    struct Release {
-        tag_name: String,
-        draft: bool,
-        prerelease: bool,
-    }
-    let Ok(release) = serde_json::from_slice::<Release>(body) else {
-        return invalid.into();
-    };
-    if release.draft || release.prerelease || release.tag_name.len() > 64 {
-        return invalid.into();
-    }
-    let tag = release
-        .tag_name
-        .strip_prefix('v')
-        .unwrap_or(&release.tag_name);
-    let Ok(latest) = semver::Version::parse(tag) else {
-        return invalid.into();
-    };
-    if !latest.pre.is_empty() {
-        return invalid.into();
-    }
-    let current = semver::Version::parse(env!("CARGO_PKG_VERSION")).unwrap();
-    match latest.cmp_precedence(&current) {
-        std::cmp::Ordering::Greater => {
-            format!("Version {latest} available. Open GitHub Releases to download.")
+        #[cfg(windows)]
+        if let Some(dir) = installed_dir() {
+            if ui
+                .add_enabled(
+                    !busy && !exporting,
+                    egui::Button::new("Uninstall IVA View…"),
+                )
+                .clicked()
+            {
+                if Command::new(dir.join("unins000.exe")).spawn().is_ok() {
+                    let _ = proxy.send_event(crate::Msg::MaintenanceExit);
+                } else {
+                    *self = Self::Done("Cannot open uninstaller. Use Windows Settings.".into())
+                }
+            }
+        } else {
+            ui.small("Portable · extract updates into a separate folder.");
         }
-        std::cmp::Ordering::Less => format!("Your build is newer than release {latest}."),
-        _ => format!("Up to date · {latest}"),
+        #[cfg(not(windows))]
+        let _ = exporting;
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    fn response(tag: &str) -> String {
-        let r = serde_json::json!({"tag_name":tag,"draft":false,"prerelease":false});
-        describe(format!("{r}\n200").as_bytes())
-    }
-
     #[test]
-    fn compares_release_versions() {
-        assert!(response("v99.10.0").contains("available"));
-        assert!(response("0.0.1").contains("newer"));
-        let current = semver::Version::parse(env!("CARGO_PKG_VERSION")).unwrap();
-        let stable = format!(
-            "{}.{}.{}+local",
-            current.major, current.minor, current.patch
-        );
-        let expected = if current.pre.is_empty() {
-            "Up to date"
-        } else {
-            "available"
+    fn channels_and_precedence() {
+        let response=br#"[{"tag_name":"v99.0.0","draft":true,"prerelease":false},{"tag_name":"v9.0.0-beta.4","draft":false,"prerelease":true},{"tag_name":"v8.0.0","draft":false,"prerelease":false},{"tag_name":"v1.0.0","draft":false,"prerelease":false}]"#;
+        assert!(matches!(choose(response,false,false),State::Done(s) if s.contains("8.0.0")));
+        assert!(matches!(choose(response,true,false),State::Done(s) if s.contains("9.0.0-beta.4")));
+        assert!(matches!(choose(b"[]",false,false),State::Done(s) if s.contains("No stable")));
+    }
+    #[cfg(windows)]
+    #[test]
+    fn install_only_verified_newer_setup() {
+        use sha2::{Digest, Sha256};
+        let hash = format!("{:x}", Sha256::digest(b"payload"));
+        let response = |tag: &str, h: &str| {
+            serde_json::to_vec(&serde_json::json!([{"tag_name":tag,"draft":false,"prerelease":false,"assets":[{"name":SETUP,"size":7,"digest":format!("sha256:{h}")}]}])).unwrap()
         };
-        assert!(response(&stable).contains(expected));
+        assert!(matches!(
+            choose(&response("v9.0.0", &hash), false, true),
+            State::Offer(..)
+        ));
+        for (tag, h, installed) in [
+            ("v0.0.1", &hash, true),
+            ("v9.0.0", &hash, false),
+            ("v9.0.0", &String::new(), true),
+            ("../evil", &hash, true),
+        ] {
+            assert!(matches!(
+                choose(&response(tag, h), true, installed),
+                State::Done(_)
+            ));
+        }
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join(SETUP);
+        std::fs::write(&path, b"payload").unwrap();
+        assert!(verified(&path, &hash).is_some());
+        std::fs::write(&path, b"tampered").unwrap();
+        assert!(verified(&path, &hash).is_none());
     }
-
     #[test]
-    fn cannot_report_unavailable_releases_as_current() {
-        assert!(describe(b"{}\n404").contains("No public"));
-        assert!(describe(b"{}\n429").contains("limited"));
-        assert!(describe(b"bad\n200").contains("verify"));
-        assert!(response("v99.0.0-rc.1").contains("verify"));
-        assert!(response("bad").contains("verify"));
-        assert!(
-            describe(b"{\"tag_name\":\"99.0.0\",\"draft\":true,\"prerelease\":false}\n200")
-                .contains("verify")
-        );
-    }
-
-    #[test]
-    #[ignore = "Explicit network check against the public GitHub endpoint"]
+    #[ignore = "Explicit GitHub network request"]
     fn live_lookup() {
-        let status = check();
-        println!("{status}");
         assert!(
-            status.starts_with("No public")
-                || status.contains("available.") && status.starts_with("Version")
-                || status.starts_with("Up to date")
-                || status.starts_with("Your build")
+            matches!(check(true,false),State::Done(s) if s.contains("release") || s.contains("available"))
         );
     }
 }

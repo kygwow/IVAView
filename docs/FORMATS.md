@@ -88,12 +88,14 @@ Move the application to its final folder before registering file types. In **Set
 
 ## Uninstall
 
-On Windows, first choose a replacement default app for any associated files in Windows Settings. In IVA View, open **Settings → File types → None → Remove registration**. If enabled, clear **Settings → General → Auto contrast for TIFF thumbnails** to unregister the Explorer provider. Close IVA View and delete the extracted application folder. If Explorer still holds the DLL, sign out and back in before deleting the folder.
+For the Windows installer, use **Settings → About → Uninstall IVA View** or Windows Installed apps. Settings and favorites are kept unless you opt to remove them. Only View is uninstalled. Keep the parent folder if it contains an older copy or IVA Analysis.
 
-On macOS, quit IVA View and move IVA View.app to the Trash. Removing either app leaves per-user settings and [local logs](../PRIVACY.md) in your profile.
+For Windows Portable, first choose a replacement default app for any associated files in Windows Settings. In IVA View, open **Settings → File types → None → Remove registration**. If enabled, clear **Settings → General → Auto contrast for TIFF thumbnails** to unregister the Explorer provider. Close IVA View and delete the extracted application folder. If Explorer still holds the DLL, sign out and back in before deleting the folder.
+
+On macOS, optionally choose **Settings → About → Reset settings and quit** before moving IVA View.app to the Trash. On Linux, run **bash desktop.sh remove** if you previously used **bash desktop.sh install**, then remove the extracted folder. Removing either app leaves per-user settings and [local logs](../PRIVACY.md) in your profile.
 
 ## Diagnostics and updates
 
 In **Settings → About**, use **Open local logs** to inspect recent sessions or disable **Record local logs on next launch**. Folder navigation records session-specific identifiers and directory depth. Diagnostic messages can still contain sensitive details. Check logs and screenshots before sharing them. The viewer does not submit reports automatically.
 
-**Settings → About → Check for updates** uses system curl to query the latest public GitHub release once. It compares stable tags such as `v0.6.1` or `0.6.1` with the installed version. No image data, paths or GitHub credentials are sent. **GitHub Releases** opens the release page in your browser. There are no scheduled checks or automatic downloads. Check that a download comes from the project and verify its checksum before replacing a build.
+**Settings → About → Check for updates** checks the latest 50 public GitHub releases on request. Stable releases are the default. Enable **Include beta releases** for previews. Windows Setup users can download an available installer, verify it against the GitHub SHA-256 digest and choose **Install and restart**. Close other viewer windows first. If no verified setup is offered, use GitHub Releases. Portable, Linux and macOS users replace their packages manually. No scheduled checks, background installation or uploads.

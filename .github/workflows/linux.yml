@@ -35,7 +35,7 @@ jobs:
         run: |
           if [ "${{ inputs.source }}" = beta1 ]; then
             cp tools/bundle_notices.py beta/tools/
-            cp packaging/linux.sh beta/packaging/
+            cp packaging/linux.sh packaging/desktop.sh beta/packaging/
             cd beta
           fi
           echo "SOURCE=$PWD" >> "$GITHUB_ENV"

@@ -21,6 +21,10 @@ Codecs/
 
 The DLL beside the executable supports optional Explorer TIFF thumbnails. The viewer loads format-specific DLLs from its own Codecs directory. Building only the Rust executable does not install these helpers.
 
+### Windows packages
+
+After building, install Inno Setup 6 (for example with `winget install --id JRSoftware.InnoSetup --scope user`) and run `./packaging/windows.ps1`. Publish `dist/IVA-View-Setup-x64.exe` and `dist/IVA-View-Portable-x64.zip` with the matching version tag. The updater looks for the exact Setup name and GitHub's SHA-256 asset digest. Use `./tools/test-installer.ps1` to exercise install, simulated failure, rollback, upgrade and uninstall with a separate test AppId and isolated registry paths.
+
 ## Apple Silicon · experimental
 
 Use a native arm64 terminal on macOS 14 or newer with Xcode Command Line Tools, CMake, Python 3 for build checks, and stable Rust for aarch64-apple-darwin.

@@ -50,7 +50,11 @@ fn ms(start: Instant) -> f64 {
 enum Msg {
     Export(Result<PathBuf, String>),
     Archive(u64, archive::Selection),
-    Release(String),
+    Release(updates::State),
+    #[cfg(windows)]
+    MaintenanceExit,
+    #[cfg(target_os = "macos")]
+    ResetPreferences,
     Browser(browser::Update),
     Mat(u64, Arc<mat::Document>, f64),
     Instance(wgpu::Instance),
@@ -613,7 +617,26 @@ impl ApplicationHandler<Msg> for App {
                     self.tools.archive = Some(s);
                 }
             }
-            Msg::Release(message) => self.tools.update = updates::State::Done(message),
+            #[cfg(target_os = "macos")]
+            Msg::ResetPreferences => {
+                if let Some(path) = prefs::Prefs::path() {
+                    if let Err(e) = std::fs::remove_file(path) {
+                        if e.kind() != std::io::ErrorKind::NotFound {
+                            self.flash(e.to_string());
+                            return;
+                        }
+                    }
+                    el.exit();
+                }
+                return;
+            }
+            Msg::Release(state) => self.tools.update = state,
+            #[cfg(windows)]
+            Msg::MaintenanceExit => {
+                self.save();
+                el.exit();
+                return;
+            }
             Msg::Browser(update) => {
                 self.update_browser(update);
             }
@@ -1159,6 +1182,11 @@ impl ApplicationHandler<Msg> for App {
 fn main() {
     let start = Instant::now();
     let mut args: Vec<_> = std::env::args_os().skip(1).collect();
+    #[cfg(windows)]
+    if args.len() == 1 && args[0] == "--iva-restarted" {
+        args.clear();
+        updates::after_restart();
+    }
     let bench = args.first().is_some_and(|x| x == "--bench") && args.len() == 4;
     if !bench && std::env::var_os("IVA_SMOKE").is_none() {
         diagnostics::start();

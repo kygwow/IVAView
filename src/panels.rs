@@ -393,7 +393,17 @@ impl App {
                 ui.add_space(10.);
                 ui.label(Text::new("IVA View").size(24.).color(accent(ui)).strong());
                 ui.label(format!("Version {}", env!("CARGO_PKG_VERSION")));
-                self.tools.update.show(ui, &self.proxy);
+                self.tools.update.show(
+                    ui,
+                    &self.proxy,
+                    &mut self.pref.beta_updates,
+                    self.tools.exporting,
+                );
+                #[cfg(target_os="macos")]
+                if ui.add_enabled(!self.tools.exporting,egui::Button::new("Reset settings and quit…")).clicked() &&
+                   rfd::MessageDialog::new().set_title("IVA View").set_description("Remove IVA View settings and favorites and quit? Your images are kept.").set_buttons(rfd::MessageButtons::YesNo).show()==rfd::MessageDialogResult::Yes {
+                    let _=self.proxy.send_event(Msg::ResetPreferences);
+                }
                 section(ui, "CREATED BY");
                 ui.label(Text::new("GPT 6.3 Astra & YG Kang").size(17.));
                 section(ui, "LAB WEBSITE");

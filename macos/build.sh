@@ -36,7 +36,7 @@ cat >"$1/Info.plist" <<EOF
 <key>CFBundleExecutable</key><string>$2</string>
 <key>CFBundleIdentifier</key><string>kr.ac.snu.iil.ivaview$3</string>
 <key>CFBundlePackageType</key><string>$4</string>
-<key>CFBundleVersion</key><string>8</string>
+<key>CFBundleVersion</key><string>9</string>
 <key>CFBundleShortVersionString</key><string>0.6.0</string>
 <key>LSMinimumSystemVersion</key><string>14.0</string>
 $5

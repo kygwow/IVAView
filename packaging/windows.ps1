@@ -20,5 +20,6 @@ try {
         if (!(Test-Path -LiteralPath "$app/Codecs/$file")) { throw "Missing $file" }
     }
     New-Item -ItemType Directory -Force dist | Out-Null
-    Compress-Archive -LiteralPath $app.FullName -DestinationPath dist/IVA-View-Windows-x64.zip -Force
+    Compress-Archive -LiteralPath $app.FullName -DestinationPath dist/IVA-View-Portable-x64.zip -Force
+    & "$PSScriptRoot/installer.ps1" -Stage $app.FullName -Output "$pwd/dist" -Version $viewer[0].version
 } finally { Pop-Location }
