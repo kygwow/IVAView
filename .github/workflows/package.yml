@@ -5,7 +5,7 @@ on:
       platform:
         description: Platform to build
         type: choice
-        options: [both, macos-15, windows-2022]
+        options: [both, macos-15, macos-26, windows-2022]
         default: both
 permissions:
   contents: read
