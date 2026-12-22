@@ -254,6 +254,9 @@ impl App {
             self.send_plane();
         }
     }
+    // On macOS softbuffer adds a top-left CALayer that survives Surface::drop.
+    // Keep Metal the only presenter, including during startup and resize.
+    #[cfg(not(target_os = "macos"))]
     fn cpu(&self) -> data::Result<()> {
         let w = self.win.as_ref().unwrap();
         let size = w.inner_size();
@@ -376,6 +379,7 @@ impl App {
             return;
         }
         if self.gpu.is_none() {
+            #[cfg(not(target_os = "macos"))]
             let _ = self.cpu();
             return;
         }
@@ -485,6 +489,10 @@ impl App {
         } else {
             let _ = g.device.poll(wgpu::Maintain::Wait);
         }
+        #[cfg(target_os = "macos")]
+        if self.perf.first == 0. && shown.is_some() {
+            self.perf.first = ms(self.start);
+        }
         for id in output.textures_delta.free {
             g.gui.free_texture(&id);
         }
@@ -523,7 +531,13 @@ impl ApplicationHandler<Msg> for App {
         let w = Arc::new(el.create_window(attr).unwrap());
         self.win = Some(w.clone());
         if !self.file.as_os_str().is_empty() {
-            self.open(self.file.clone())
+            self.open(self.file.clone());
+            // Overlap Metal startup with decoding. Bench/smoke needs the frame
+            // before Msg::Gpu triggers the offscreen render.
+            #[cfg(target_os = "macos")]
+            if !bench {
+                self.launch_gpu();
+            }
         } else {
             self.launch_gpu()
         }
@@ -781,12 +795,15 @@ impl ApplicationHandler<Msg> for App {
                 }
                 self.shown = i;
                 if first && self.gpu.is_none() {
-                    let result = self.cpu();
-                    self.perf.first = ms(self.start);
-                    self.perf.plane = plane;
-                    if !self.args.is_empty() {
-                        result.unwrap();
+                    #[cfg(not(target_os = "macos"))]
+                    {
+                        let result = self.cpu();
+                        self.perf.first = ms(self.start);
+                        if !self.args.is_empty() {
+                            result.unwrap();
+                        }
                     }
+                    self.perf.plane = plane;
                     self.launch_gpu();
                 }
                 if !self.args.is_empty()

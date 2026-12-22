@@ -32,6 +32,7 @@ impl Loading {
     }
 
     // Cold start: the first image may still be decoding before the GPU exists.
+    #[cfg(any(test, not(target_os = "macos")))]
     pub fn cpu(&self, b: &mut [u32], w: usize, h: usize) {
         if !self.visible || w < 32 || h < 48 {
             return;
