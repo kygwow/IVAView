@@ -314,7 +314,7 @@ impl App {
             }
             copy = ui
                 .add_enabled(selected.is_some(), egui::Button::new("Copy"))
-                .on_hover_text("Copy numeric selection  ·  Ctrl+C")
+                .on_hover_text(crate::ui::shortcut("Copy numeric selection  ·  Ctrl+C"))
                 .clicked();
             ui.label(RichText::new(format!("{rows} × {cols}  ·  {}", node.class)).color(muted(ui)));
         });

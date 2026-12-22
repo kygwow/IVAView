@@ -16,6 +16,17 @@ pub fn accent(ui: &egui::Ui) -> Color {
 pub fn muted(ui: &egui::Ui) -> Color {
     tone(ui, MUTED, Color::from_rgb(67, 91, 121))
 }
+pub fn shortcut(label: &str) -> std::borrow::Cow<'_, str> {
+    if cfg!(target_os = "macos") {
+        label
+            .replace("Ctrl+Shift+", "⇧⌘")
+            .replace("Ctrl+", "⌘")
+            .replace("F11", "Ctrl+⌘F")
+            .into()
+    } else {
+        label.into()
+    }
+}
 pub fn card(ctx: &egui::Context) -> Panel {
     let dark = ctx.theme() == egui::Theme::Dark;
     Panel::new()
@@ -37,7 +48,13 @@ pub fn card(ctx: &egui::Context) -> Panel {
 }
 pub fn section(ui: &mut egui::Ui, name: &str) {
     ui.add_space(8.);
-    ui.label(Text::new(name).color(muted(ui)).size(11.).strong());
+    let title = ui.label(Text::new(name).color(muted(ui)).size(12.).strong());
+    let y = title.rect.center().y;
+    let x = title.rect.right() + 10.;
+    if x < ui.max_rect().right() {
+        ui.painter()
+            .hline(x..=ui.max_rect().right(), y, ui.visuals().window_stroke);
+    }
     ui.add_space(3.);
 }
 impl App {
@@ -201,10 +218,8 @@ impl App {
         ui.set_width(250.);
         ui.spacing_mut().item_spacing.y = 5.;
         ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Wrap);
-        if self.mat.is_some() {
-            if ui.button("Array workspace   ·   M").clicked() {
-                self.toggle_workspace();
-            }
+        if self.mat.is_some() && ui.button("Array workspace   ·   M").clicked() {
+            self.toggle_workspace();
         }
         self.permute_controls(ui);
         self.scientific_controls(ui);
@@ -346,7 +361,10 @@ impl App {
     }
     pub fn ui(&mut self, ctx: &egui::Context, win: &Window) {
         if self.tools.editor.is_some() {
-            if ctx.input(|i| i.key_pressed(Key::Escape)) {
+            if ctx.input(|i| i.key_pressed(Key::Escape))
+                && !ctx.memory(|m| m.any_popup_open())
+                && !ctx.is_context_menu_open()
+            {
                 self.tools.editor = None;
             } else {
                 self.edit_ui(ctx);
@@ -357,58 +375,66 @@ impl App {
         let sz = vec2(size.width as f32, size.height as f32);
         let dpi = ctx.pixels_per_point();
         let key = |k| ctx.input(|i| i.key_pressed(k));
-        if !self.tools.settings
-            && !self.tools.help
-            && !self.tools.menu
-            && ctx.input(|i| i.modifiers.command && i.key_pressed(Key::G))
-        {
-            self.toggle_grid();
-        }
-        if key(Key::O) && ctx.input(|i| i.modifiers.command) {
-            self.choose();
-        }
-        if key(Key::Comma) && ctx.input(|i| i.modifiers.command) {
-            self.tools.settings ^= true;
-            if !self.tools.settings {
-                self.save()
-            }
-        }
-        if key(Key::F1) {
-            self.tools.help ^= true
-        }
+        let popup = ctx.is_context_menu_open() || ctx.memory(|m| m.any_popup_open());
+        let command = ctx.input(|i| i.modifiers.command);
         if !ctx.input(|i| i.key_down(Key::V)) {
             self.tools.hold = false;
         }
-        if key(Key::Escape)
-            && self.nav.grid
-            && !self.tools.settings
-            && !self.tools.help
-            && !self.tools.menu
-        {
-            self.nav.grid = false;
-            self.nav.tree = false;
-            return;
-        }
-        if key(Key::Escape) {
-            self.tools.point = None;
-            if let Some(m) = &mut self.mat {
-                m.range = None;
-            }
-            self.inspector = false;
-            self.tools.display_hover = false;
-            self.playing = false;
-            self.tools.slides = None;
-            self.tools.menu = false;
-            self.tools.help = false;
-            self.tools.show = false;
-            if self.tools.settings {
-                self.tools.settings = false;
-                self.save()
+        if !popup {
+            if command && key(Key::Comma) {
+                self.tools.menu = false;
+                self.tools.help = false;
+                self.tools.settings ^= true;
+                if !self.tools.settings {
+                    self.save();
+                }
+            } else if key(Key::F1) {
+                self.tools.menu = false;
+                if self.tools.settings {
+                    self.tools.settings = false;
+                    self.save();
+                }
+                self.tools.help ^= true;
+            } else if key(Key::Escape) {
+                // Dismiss only the frontmost surface. Preserve the inspection state beneath it.
+                if self.tools.settings {
+                    self.tools.settings = false;
+                    self.save();
+                } else if self.tools.help {
+                    self.tools.help = false;
+                } else if self.tools.menu {
+                    self.tools.menu = false;
+                } else if self.nav.grid {
+                    self.nav.grid = false;
+                    self.nav.tree = false;
+                } else if win.fullscreen().is_some() {
+                    win.set_fullscreen(None);
+                } else {
+                    self.tools.point = None;
+                    if let Some(m) = &mut self.mat {
+                        m.range = None;
+                    }
+                    self.inspector = false;
+                    self.tools.display_hover = false;
+                    self.playing = false;
+                    self.tools.slides = None;
+                    self.tools.show = false;
+                }
+            } else if !self.tools.settings && !self.tools.help && !self.tools.menu && command {
+                if key(Key::G) {
+                    self.toggle_grid();
+                }
+                if key(Key::O) {
+                    self.choose();
+                }
+                if cfg!(target_os = "macos") && ctx.input(|i| i.modifiers.ctrl) && key(Key::F) {
+                    self.fullscreen();
+                }
             }
         }
         if let Some(p) = ctx.pointer_hover_pos() {
             let right = ctx.screen_rect().right();
-            if !ctx.is_using_pointer() && !ctx.memory(|m| m.any_popup_open()) {
+            if !ctx.is_using_pointer() && !popup {
                 if p.x >= right - 8.
                     && p.y < ctx.screen_rect().bottom() - 10.
                     && !self.inspector
@@ -459,15 +485,15 @@ impl App {
                 .anchor(Align2::CENTER_CENTER, Vec2::ZERO)
                 .show(ctx, |ui| {
                     card(ctx).inner_margin(32).show(ui, |ui| {
-                        ui.set_width(342.);
+                        ui.set_width((ctx.screen_rect().width() - 76.).clamp(180., 342.));
                         ui.horizontal(|ui| {
                             ui.label(Text::new("IVA").size(30.).strong().color(accent(ui)));
                             ui.label(Text::new("View").size(30.).strong());
                         });
                         ui.add_space(14.);
-                        ui.label(Text::new("Drop an image or TIFF stack here").size(18.));
+                        ui.label(Text::new("Drop an image, stack or array here").size(18.));
                         ui.label(
-                            Text::new("TIFF   /   MAT   /   RAW   /   PNG   /   JPEG   /   GIF")
+                            Text::new("JPEG   ·   PNG   ·   TIFF   ·   MAT   ·   NPY   ·   ZIP")
                                 .color(muted(ui)),
                         );
                         ui.add_space(18.);
@@ -500,17 +526,23 @@ impl App {
                 });
             return;
         };
-        if !ctx.wants_keyboard_input() && !self.tools.menu && !ctx.memory(|m| m.any_popup_open()) {
+        if !ctx.wants_keyboard_input() && !self.tools.menu && !popup {
             self.keys(ctx, &f);
         }
         if self.tools.menu {
-            egui::Window::new("Commands")
+            let mut open = true;
+            let menu = egui::Window::new("Commands")
+                .open(&mut open)
+                .anchor(Align2::CENTER_CENTER, Vec2::ZERO)
                 .order(egui::Order::Foreground)
                 .frame(card(ctx).inner_margin(10))
                 .resizable(false)
-                .default_width(202.)
+                .default_width(234.)
                 .collapsible(false)
                 .show(ctx, |ui| self.menu(ui, ctx, &f, sz));
+            if !open || (menu.is_some_and(|m| m.response.clicked_elsewhere()) && !popup) {
+                self.tools.menu = false;
+            }
             // Keep the stack transport and Display from covering the keyboard menu.
             return;
         }
@@ -564,7 +596,7 @@ impl App {
                 if response.middle_clicked() {
                     self.mapped_click(0, &f, sz);
                 }
-                if response.hovered() {
+                if response.hovered() && !popup {
                     let (wheel, ctrl, pinch) = ctx.input(|i| {
                         (
                             i.raw_scroll_delta.y,

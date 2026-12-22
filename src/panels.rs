@@ -376,11 +376,121 @@ impl App {
             }
         })
     }
+    fn settings_page(&mut self, ctx: &egui::Context, ui: &mut Ui, width: f32) {
+        ui.set_width((width - 14.).max(276.));
+        ui.spacing_mut().item_spacing = vec2(8., 6.);
+        ui.spacing_mut().slider_width = (width - 200.).clamp(86., 194.);
+        match self.tools.settings_tab {
+            4 => self.array_settings(ui),
+            1 => self.pref.input.editor(ui),
+            #[cfg(windows)]
+            3 => self
+                .tools
+                .associations
+                .get_or_insert_with(crate::associations::Panel::load)
+                .show(ui),
+            2 => {
+                ui.add_space(10.);
+                ui.label(Text::new("IVA View").size(24.).color(accent(ui)).strong());
+                ui.label(format!("Version {}", env!("CARGO_PKG_VERSION")));
+                self.tools.update.show(ui, &self.proxy);
+                section(ui, "CREATED BY");
+                ui.label(Text::new("GPT 6.3 Astra & YG Kang").size(17.));
+                section(ui, "LAB WEBSITE");
+                ui.hyperlink_to("iilab.io", "https://iilab.io/")
+                    .on_hover_text("Imaging Intelligence Laboratory · Seoul National University");
+                section(ui, "DIAGNOSTICS");
+                let mut enabled = diagnostics::enabled();
+                if ui
+                    .checkbox(&mut enabled, "Record local logs on next launch")
+                    .changed()
+                {
+                    if let Err(e) = diagnostics::set_enabled(enabled) {
+                        self.flash(e.to_string());
+                    }
+                }
+                if ui.button("Open local logs").clicked() {
+                    diagnostics::reveal();
+                }
+                ui.small("Last 10 sessions · up to 14 days · stored locally");
+                ui.add_space(12.);
+            }
+            _ => {
+                use prefs::Theme;
+                let previous = self.pref.theme;
+                ui.horizontal_wrapped(|ui| {
+                    ui.label(Text::new("THEME").color(muted(ui)).size(11.).strong());
+                    ui.add_space(8.);
+                    for (value, name) in [
+                        (Theme::Dark, "Dark"),
+                        (Theme::Light, "Light"),
+                        (Theme::System, "Follow system"),
+                    ] {
+                        ui.selectable_value(&mut self.pref.theme, value, name);
+                    }
+                });
+                if previous != self.pref.theme {
+                    self.pref.theme.apply(ctx);
+                    ctx.request_repaint();
+                }
+                ui.horizontal_wrapped(|ui| {
+                    ui.label("Transparency background");
+                    egui::ComboBox::from_id_salt("alpha-bg")
+                        .width(132.)
+                        .selected_text(prefs::Background::OPTIONS[self.pref.background as usize].1)
+                        .show_ui(ui, |ui| {
+                            for (value, label) in prefs::Background::OPTIONS {
+                                ui.selectable_value(&mut self.pref.background, value, label);
+                            }
+                        });
+                });
+                section(ui, "VIEWER");
+                ui.checkbox(&mut self.pref.osd, "Show file info briefly on open");
+                ui.checkbox(&mut self.pref.remember, "Remember window size and position");
+                ui.add(egui::Slider::new(&mut self.pref.seconds, 1..=60).text("Slideshow (s)"));
+                ui.add(
+                    egui::Slider::new(&mut self.pref.thumb, 72.0..=180.)
+                        .integer()
+                        .text("Thumbnail size"),
+                );
+                ui.add(egui::Slider::new(&mut self.pref.cache, 16..=512).text("Stack cache (MiB)"));
+                section(ui, "RESAMPLING");
+                self.filters(ui);
+                #[cfg(windows)]
+                {
+                    section(ui, "WINDOWS EXPLORER");
+                    let mut enabled = crate::shell::enabled();
+                    if ui
+                        .checkbox(&mut enabled, "Auto contrast for TIFF thumbnails")
+                        .changed()
+                    {
+                        if let Err(e) = crate::shell::toggle(enabled) {
+                            self.flash(e.to_string())
+                        }
+                    }
+                    ui.small("Enabling this registers IVAThumb.dll for TIFF previews in Explorer for your Windows account. Clear it before moving or deleting the app.");
+                }
+                if let Some(g) = &self.gpu {
+                    ui.add_space(6.);
+                    ui.horizontal_wrapped(|ui| {
+                        ui.label(Text::new("RENDERER").size(11.).color(muted(ui)).strong());
+                        ui.add(egui::Label::new(Text::new(&g.adapter).small()).truncate())
+                            .on_hover_text(&g.adapter);
+                    });
+                }
+            }
+        }
+    }
     pub fn panels(&mut self, ctx: &egui::Context) {
         let size = ctx.screen_rect().size();
         let pointer = ctx.pointer_hover_pos();
         let resizing = crate::panel_controls::resizing(ctx, "folders");
-        if let Some(p) = pointer {
+        let blocked = self.tools.settings
+            || self.tools.help
+            || self.tools.menu
+            || ctx.is_context_menu_open()
+            || ctx.memory(|m| m.any_popup_open());
+        if let Some(p) = pointer.filter(|_| !blocked) {
             if p.x < 8. && !ctx.is_using_pointer() {
                 self.nav.tree = true;
             } else if p.x > self.pref.beside_tree(size.x) + 3. && !resizing && !self.nav.grid {
@@ -403,14 +513,14 @@ impl App {
         if tree || strip || self.inspector {
             self.fonts(ctx);
         }
-        if tree && !self.tools.settings && !self.tools.help {
+        if tree && !self.tools.settings && !self.tools.help && !self.tools.menu {
             self.explorer(ctx, size, strip);
         }
-        if strip && !self.nav.grid && !self.tools.settings && !self.tools.help {
+        if strip && !self.nav.grid && !self.tools.settings && !self.tools.help && !self.tools.menu {
             let step = self.pref.thumb;
             let n = self.nav.files.len();
             let slots = (((size.x - 30.) / step) as usize).clamp(1, 36).min(n);
-            if pointer.is_some_and(|p| p.y > size.y - step - 35.) {
+            if !blocked && pointer.is_some_and(|p| p.y > size.y - step - 35.) {
                 let wheel = ctx.input(|i| i.raw_scroll_delta.y + i.raw_scroll_delta.x);
                 if wheel != 0. {
                     self.nav.first =
@@ -442,17 +552,20 @@ impl App {
         }
         if self.tools.settings {
             let mut open = true;
-            egui::Window::new("IVA View   /   Settings")
+            egui::Window::new("Settings")
                 .open(&mut open)
                 .frame(card(ctx).inner_margin(12))
                 .anchor(Align2::CENTER_CENTER, Vec2::ZERO)
-                .vscroll(true)
-                .max_height((ctx.screen_rect().height() - 100.).max(140.))
                 .collapsible(false)
                 .resizable(false)
-                .default_width(400.)
+                .default_width(466.)
                 .show(ctx, |ui| {
-                    ui.set_width((ctx.screen_rect().width() - 70.).clamp(280., 400.));
+                    let width = (ctx.screen_rect().width() - 48.).clamp(228., 466.);
+                    ui.set_max_height((ctx.screen_rect().height() - 80.).clamp(100., 650.));
+                    ui.set_width(width);
+                    ui.spacing_mut().item_spacing = vec2(6., 6.);
+                    ui.spacing_mut().interact_size.y = 24.;
+                    let start = ui.cursor().top();
                     ui.horizontal_wrapped(|ui| {
                         for (i, label) in [
                             (0, "General"),
@@ -462,137 +575,26 @@ impl App {
                             (3, "File types"),
                             (2, "About"),
                         ] {
-                            ui.selectable_value(&mut self.tools.settings_tab, i, label);
-                        }
-                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                            if ui.button("Done").clicked() {
-                                self.tools.settings = false;
+                            let selected = self.tools.settings_tab == i;
+                            let tab = ui.selectable_value(&mut self.tools.settings_tab, i, label);
+                            if selected {
+                                ui.painter().hline(
+                                    tab.rect.x_range(),
+                                    tab.rect.bottom() + 1.,
+                                    (2., accent(ui)),
+                                );
                             }
-                        });
+                        }
                     });
                     ui.separator();
-                    ui.add_space(5.);
-                    match self.tools.settings_tab {
-                        4 => self.array_settings(ui),
-                        1 => self.pref.input.editor(ui),
-                        #[cfg(windows)]
-                        3 => self
-                            .tools
-                            .associations
-                            .get_or_insert_with(crate::associations::Panel::load)
-                            .show(ui),
-                        2 => {
-                            ui.add_space(10.);
-                            ui.label(Text::new("IVA View").size(24.).color(accent(ui)).strong());
-                            ui.label(format!("Version {}", env!("CARGO_PKG_VERSION")));
-                            self.tools.update.show(ui, &self.proxy);
-                            section(ui, "CREATED BY");
-                            ui.label(Text::new("GPT 6.3 Astra & YG Kang").size(17.));
-                            section(ui, "LAB WEBSITE");
-                            ui.hyperlink_to("iilab.io", "https://iilab.io/")
-                                .on_hover_text(
-                                    "Imaging Intelligence Laboratory · Seoul National University",
-                                );
-                            section(ui, "DIAGNOSTICS");
-                            let mut enabled = diagnostics::enabled();
-                            if ui
-                                .checkbox(&mut enabled, "Record local logs on next launch")
-                                .changed()
-                            {
-                                if let Err(e) = diagnostics::set_enabled(enabled) {
-                                    self.flash(e.to_string());
-                                }
-                            }
-                            if ui.button("Open local logs").clicked() {
-                                diagnostics::reveal();
-                            }
-                            ui.small("Last 10 sessions · up to 14 days · stored locally");
-                            ui.add_space(12.);
-                        }
-                        _ => {
-                            use prefs::Theme;
-                            let previous = self.pref.theme;
-                            ui.horizontal_wrapped(|ui| {
-                                ui.label(Text::new("THEME").color(muted(ui)).size(11.).strong());
-                                ui.add_space(8.);
-                                for (value, name) in [
-                                    (Theme::Dark, "Dark"),
-                                    (Theme::Light, "Light"),
-                                    (Theme::System, "Follow system"),
-                                ] {
-                                    ui.selectable_value(&mut self.pref.theme, value, name);
-                                }
-                            });
-                            if previous != self.pref.theme {
-                                self.pref.theme.apply(ctx);
-                                ctx.request_repaint();
-                            }
-                            ui.horizontal_wrapped(|ui| {
-                                ui.label("Transparency background");
-                                egui::ComboBox::from_id_salt("alpha-bg")
-                                    .width(132.)
-                                    .selected_text(
-                                        prefs::Background::OPTIONS[self.pref.background as usize].1,
-                                    )
-                                    .show_ui(ui, |ui| {
-                                        for (value, label) in prefs::Background::OPTIONS {
-                                            ui.selectable_value(
-                                                &mut self.pref.background,
-                                                value,
-                                                label,
-                                            );
-                                        }
-                                    });
-                            });
-                            section(ui, "VIEWER");
-                            ui.checkbox(&mut self.pref.osd, "Show file info briefly on open");
-                            ui.checkbox(
-                                &mut self.pref.remember,
-                                "Remember window size and position",
-                            );
-                            ui.add(
-                                egui::Slider::new(&mut self.pref.seconds, 1..=60)
-                                    .text("Slideshow (s)"),
-                            );
-                            ui.add(
-                                egui::Slider::new(&mut self.pref.thumb, 72.0..=180.)
-                                    .integer()
-                                    .text("Thumbnail size"),
-                            );
-                            ui.add(
-                                egui::Slider::new(&mut self.pref.cache, 16..=512)
-                                    .text("Stack cache (MiB)"),
-                            );
-                            section(ui, "RESAMPLING");
-                            self.filters(ui);
-                            #[cfg(windows)]
-                            {
-                                section(ui, "WINDOWS EXPLORER");
-                                let mut enabled = crate::shell::enabled();
-                                if ui
-                                    .checkbox(&mut enabled, "Auto contrast for TIFF thumbnails")
-                                    .changed()
-                                {
-                                    if let Err(e) = crate::shell::toggle(enabled) {
-                                        self.flash(e.to_string())
-                                    }
-                                }
-                                ui.small("Enabling this registers IVAThumb.dll for TIFF previews in Explorer for your Windows account. Clear it before moving or deleting the app.");
-                            }
-                            if let Some(g) = &self.gpu {
-                                ui.add_space(6.);
-                                ui.horizontal_wrapped(|ui| {
-                                    ui.label(
-                                        Text::new("RENDERER").size(11.).color(muted(ui)).strong(),
-                                    );
-                                    ui.add(
-                                        egui::Label::new(Text::new(&g.adapter).small()).truncate(),
-                                    )
-                                    .on_hover_text(&g.adapter);
-                                });
-                            }
-                        }
-                    }
+                    let header = ui.cursor().top() - start;
+                    egui::ScrollArea::both()
+                        .id_salt(("settings-page", self.tools.settings_tab))
+                        .max_height((ctx.screen_rect().height() - header - 86.).clamp(64., 580.))
+                        .auto_shrink([false, true])
+                        .show(ui, |ui| {
+                            self.settings_page(ctx, ui, width);
+                        });
                 });
             if !open || !self.tools.settings {
                 self.tools.settings = false;
@@ -604,7 +606,8 @@ impl App {
             self.tools.associations = None;
         }
         if self.tools.help {
-            egui::Window::new("IVA View   /   Shortcuts")
+            egui::Window::new("Keyboard & mouse")
+                .collapsible(false)
                 .open(&mut self.tools.help)
                 .frame(card(ctx))
                 .anchor(Align2::CENTER_CENTER, Vec2::ZERO)
@@ -612,9 +615,12 @@ impl App {
                 .max_height((ctx.screen_rect().height() - 96.).max(72.))
                 .max_width((ctx.screen_rect().width() - 60.).max(240.))
                 .show(ctx, |ui| {
+                    ui.spacing_mut().item_spacing.y = 5.;
+                    section(ui, "NAVIGATION");
                     self.pref.input.help(ui);
                     ui.separator();
                     for (keys, desc) in [
+                        ("Ctrl+O", "Open file"),
                         ("Ctrl+Home, End", "First / last file"),
                         ("Space   /   F5", "Play stack · slideshow"),
                         ("Drag", "Pan"),
@@ -639,7 +645,9 @@ impl App {
                         ui.horizontal(|ui| {
                             ui.add_sized(
                                 [166., 20.],
-                                egui::Label::new(Text::new(keys).color(accent(ui))),
+                                egui::Label::new(
+                                    Text::new(crate::ui::shortcut(keys)).color(accent(ui)),
+                                ),
                             );
                             ui.label(desc);
                         });

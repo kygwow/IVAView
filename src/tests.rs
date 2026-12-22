@@ -705,3 +705,26 @@ fn native_pixels_and_probe_match_fractional_ui_scaling() {
     view.fit();
     assert_eq!(view.scale(&frame, vec2(512., 256.)), 2.);
 }
+
+#[test]
+fn mac_control_click_survives_early_modifier_release() {
+    use egui::{Event, Modifiers, PointerButton::*};
+    let click = |pressed, modifiers| Event::PointerButton {
+        pos: egui::Pos2::ZERO,
+        button: Primary,
+        pressed,
+        modifiers,
+    };
+    let mut active = false;
+    for (pressed, mods, expected) in [
+        (true, Modifiers::CTRL, Secondary),
+        (false, Modifiers::NONE, Secondary),
+        (true, Modifiers::NONE, Primary),
+        (false, Modifiers::CTRL, Primary),
+    ] {
+        let mut events = [click(pressed, mods)];
+        input::control_click(&mut events, &mut active);
+        assert!(matches!(events[0],Event::PointerButton {button,..} if button==expected));
+    }
+    assert!(!active);
+}

@@ -111,7 +111,11 @@ impl App {
                                 .on_hover_text(if grid {
                                     "Collapse the thumbnail pane"
                                 } else {
-                                    "Show folder thumbnails on the right (Ctrl+G)"
+                                    if cfg!(target_os = "macos") {
+                                        "Show folder thumbnails on the right (⌘G)"
+                                    } else {
+                                        "Show folder thumbnails on the right (Ctrl+G)"
+                                    }
                                 })
                                 .clicked()
                             {

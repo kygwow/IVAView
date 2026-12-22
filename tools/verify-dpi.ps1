@@ -7,6 +7,7 @@ $dest=(New-Item -Force -Type Directory "$root/target/dpi").FullName
 $previous=@($env:IVA_SMOKE,$env:IVA_SCREEN,$env:IVA_DPI,$env:IVA_PANEL)
 try {
     foreach ($case in @(
+        '960x740 1 context', '960x740 1 settings-light', '960x740 1 dialog-check', '960x700 2 context',
         '800x600 1 settings', '1024x768 1.25 display', '1280x720 1.5 associations',
         '960x700 2 mat-photo', '960x700 2 display', '960x700 2 settings',
         '960x700 2 menu', '960x700 2 help', '1280x800 2 mat-keep-matrix',

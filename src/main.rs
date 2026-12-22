@@ -123,6 +123,7 @@ impl App {
     }
     fn open_member(&mut self, path: PathBuf, member: Option<archive::Selection>) {
         self.tools.editor = None;
+        self.tools.menu = false;
         self.tools.archive = member.clone();
         let path = std::path::absolute(&path).unwrap_or(path);
         if path.is_dir() {
@@ -307,7 +308,35 @@ impl App {
             s.animation_time = 0.;
             let v = &mut s.visuals;
             v.window_corner_radius = 5.into();
-            v.menu_corner_radius = 4.into();
+            v.menu_corner_radius = 6.into();
+            let rgb = egui::Color32::from_rgb;
+            let (surface, edge, hover, focus) = if v.dark_mode {
+                (
+                    rgb(22, 32, 49),
+                    rgb(57, 74, 99),
+                    rgb(44, 69, 103),
+                    rgb(131, 193, 255),
+                )
+            } else {
+                (
+                    rgb(250, 252, 255),
+                    rgb(192, 207, 226),
+                    rgb(219, 234, 254),
+                    rgb(25, 91, 160),
+                )
+            };
+            v.window_fill = surface;
+            v.window_stroke = (1., edge).into();
+            v.widgets.noninteractive.bg_stroke = (1., edge).into();
+            v.widgets.hovered.weak_bg_fill = hover;
+            v.widgets.hovered.bg_stroke = (1., focus).into();
+            v.widgets.active.weak_bg_fill = v.selection.bg_fill;
+            v.widgets.open.weak_bg_fill = hover;
+            v.selection.stroke = (1.5, focus).into();
+            s.spacing.menu_margin = 6.into();
+            s.spacing.menu_width = 234.;
+            s.spacing.scroll.dormant_handle_opacity = 0.7;
+            s.spacing.scroll.floating_width = 4.;
             let w = &mut v.widgets;
             for b in [
                 &mut w.noninteractive,
@@ -402,6 +431,24 @@ impl App {
             }
         }
         let ctx = state.egui_ctx().clone();
+        if self.perf.target.is_some()
+            && std::env::var("IVA_PANEL").as_deref() == Ok("context")
+            && !ctx.is_context_menu_open()
+        {
+            let pos = egui::pos2(88., 62.);
+            input.events.push(egui::Event::PointerMoved(pos));
+            for pressed in [true, false] {
+                input.events.push(egui::Event::PointerButton {
+                    pos,
+                    button: egui::PointerButton::Secondary,
+                    pressed,
+                    modifiers: Default::default(),
+                });
+            }
+        }
+        if cfg!(target_os = "macos") {
+            input::control_click(&mut input.events, &mut self.tools.control_click);
+        }
         self.handle_tab(&mut input, &ctx);
         let output = ctx.run(input, |ctx| {
             self.ui(ctx, &win);
@@ -604,6 +651,9 @@ impl ApplicationHandler<Msg> for App {
                         if mode == "panel-check" || mode == "array-resize" {
                             self.test_panel_inputs(&mode);
                         }
+                        if mode == "dialog-check" {
+                            self.test_dialog_keys();
+                        }
                         if mode == "rgb-red" {
                             self.view.rgb = [1., 0., 0.];
                         }
@@ -628,6 +678,11 @@ impl ApplicationHandler<Msg> for App {
                         };
                         self.tools.help = mode == "help";
                         self.tools.menu = mode == "menu";
+                        if mode == "settings-light" {
+                            self.pref.theme = prefs::Theme::Light;
+                            self.pref.theme.apply(self.gui.as_ref().unwrap().egui_ctx());
+                            self.tools.settings = true;
+                        }
                         if mode == "mat-keep-image" {
                             self.mat.as_mut().unwrap().select_view(false);
                         }
@@ -922,6 +977,9 @@ impl ApplicationHandler<Msg> for App {
                         }
                         Ok("settings" | "associations") => assert!(self.tools.settings),
                         Ok("menu") => assert!(self.tools.menu),
+                        Ok("context") => {
+                            assert!(self.gui.as_ref().unwrap().egui_ctx().is_context_menu_open())
+                        }
                         Ok("help") => assert!(self.tools.help),
                         Ok("grid") => assert!(self.nav.grid),
                         _ => {}
@@ -972,16 +1030,17 @@ impl ApplicationHandler<Msg> for App {
     fn window_event(&mut self, el: &ActiveEventLoop, _: WindowId, event: WindowEvent) {
         let w = self.win.clone().unwrap();
         if let WindowEvent::ModifiersChanged(m) = &event {
-            self.tools.ctrl =
-                m.state().control_key() || (cfg!(target_os = "macos") && m.state().super_key());
+            self.tools.modifiers = m.state();
         }
         if self.gpu.is_none() {
             use winit::keyboard::{Key as K, NamedKey};
             match &event {
                 WindowEvent::KeyboardInput { event: k, .. } if k.state.is_pressed() => {
                     match &k.logical_key {
-                        K::Named(NamedKey::Tab) => self.inspector ^= true,
-                        K::Named(key) if !self.tools.ctrl => {
+                        K::Named(NamedKey::Tab) if !k.repeat && self.tools.modifiers.is_empty() => {
+                            self.inspector ^= true
+                        }
+                        K::Named(key) if self.tools.modifiers.is_empty() => {
                             let pair = match key {
                                 NamedKey::ArrowLeft => Some((2, -1)),
                                 NamedKey::ArrowRight => Some((2, 1)),
@@ -1005,13 +1064,24 @@ impl ApplicationHandler<Msg> for App {
                         winit::event::MouseScrollDelta::PixelDelta(p) => p.y as f32,
                     };
                     if dy != 0. {
-                        let i = if self.tools.ctrl {
+                        let i = if self.tools.modifiers.control_key()
+                            || (cfg!(target_os = "macos") && self.tools.modifiers.super_key())
+                        {
                             input::CTRL_WHEEL
                         } else {
                             input::WHEEL
                         };
-                        self.handle_pair(i, if dy > 0. { -1 } else { 1 }, Vec2::ZERO, 0.18);
-                        w.request_redraw();
+                        let continuous =
+                            matches!(delta, winit::event::MouseScrollDelta::PixelDelta(_));
+                        let delta = if continuous {
+                            dy / w.scale_factor() as f32
+                        } else {
+                            dy
+                        };
+                        if self.wheel_ready(i, delta, continuous) {
+                            self.handle_pair(i, if dy > 0. { -1 } else { 1 }, Vec2::ZERO, 0.18);
+                            w.request_redraw();
+                        }
                     }
                 }
                 _ => {}
@@ -1038,12 +1108,26 @@ impl ApplicationHandler<Msg> for App {
                 self.save();
                 el.exit()
             }
-            WindowEvent::Focused(false) => self.tools.hold = false,
+            WindowEvent::Focused(false) => {
+                self.tools.modifiers = Default::default();
+                self.tools.control_click = false;
+                self.tools.hold = false;
+                self.wheel_rest = 0.;
+            }
             WindowEvent::MouseInput {
                 button,
                 state: winit::event::ElementState::Pressed,
                 ..
-            } if !self.tools.settings && !self.tools.help && self.tools.editor.is_none() => {
+            } if !self.tools.settings
+                && !self.tools.help
+                && self.tools.editor.is_none()
+                && !self.tools.menu
+                && !self.nav.grid
+                && !self.gui.as_ref().is_some_and(|g| {
+                    g.egui_ctx().is_context_menu_open()
+                        || g.egui_ctx().memory(|m| m.any_popup_open())
+                }) =>
+            {
                 match button {
                     winit::event::MouseButton::Back => {
                         self.handle_pair(input::SIDE, -1, Vec2::ZERO, 0.18);
@@ -1161,7 +1245,14 @@ fn main() {
 // Run with IVA_SMOKE and IVA_PANEL=keys against the three-page test stack.
 impl App {
     fn handle_tab(&mut self, input: &mut egui::RawInput, ctx: &egui::Context) {
-        if self.nav.grid || self.tools.editor.is_some() || self.tools.settings || self.tools.help {
+        if self.nav.grid
+            || self.tools.editor.is_some()
+            || self.tools.settings
+            || self.tools.help
+            || self.tools.menu
+            || ctx.is_context_menu_open()
+            || ctx.memory(|m| m.any_popup_open())
+        {
             return;
         }
         input.events.retain(|event| {
@@ -1169,9 +1260,13 @@ impl App {
                 key: egui::Key::Tab,
                 pressed,
                 repeat,
+                modifiers,
                 ..
             } = event
             {
+                if !modifiers.is_none() {
+                    return true;
+                }
                 if *pressed && !*repeat {
                     self.inspector ^= true;
                     self.tools.display_hover = false;
@@ -1186,6 +1281,47 @@ impl App {
                 true
             }
         });
+    }
+    fn test_dialog_keys(&mut self) {
+        use egui::{Event, Key, Modifiers, RawInput};
+        let ctx = egui::Context::default();
+        let win = self.win.clone().unwrap();
+        let press = |app: &mut App, key, modifiers: Modifiers| {
+            for pressed in [true, false] {
+                let mut input = RawInput {
+                    modifiers,
+                    ..Default::default()
+                };
+                input.events.push(Event::Key {
+                    key,
+                    physical_key: None,
+                    pressed,
+                    repeat: false,
+                    modifiers,
+                });
+                app.handle_tab(&mut input, &ctx);
+                let _ = ctx.run(input, |c| app.ui(c, &win));
+            }
+        };
+        self.inspector = true;
+        self.tools.point = Some(0);
+        press(self, Key::Comma, Modifiers::COMMAND);
+        assert!(self.tools.settings);
+        press(self, Key::F1, Modifiers::NONE);
+        assert!(
+            self.tools.help && !self.tools.settings,
+            "overlapping dialogs"
+        );
+        press(self, Key::Escape, Modifiers::NONE);
+        assert!(!self.tools.help && self.inspector && self.tools.point == Some(0));
+        press(self, Key::F10, Modifiers::SHIFT);
+        assert!(self.tools.menu);
+        press(self, Key::Tab, Modifiers::NONE);
+        assert!(self.inspector);
+        press(self, Key::Escape, Modifiers::NONE);
+        assert!(!self.tools.menu && self.inspector && self.tools.point == Some(0));
+        press(self, Key::Tab, Modifiers::SHIFT);
+        assert!(self.inspector);
     }
     fn test_panel_inputs(&mut self, mode: &str) {
         use egui::{pos2, Event, Key, Pos2, Rect};

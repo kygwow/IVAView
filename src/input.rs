@@ -74,12 +74,39 @@ pub struct Map {
     pub pairs: [Binding; 6],
     pub clicks: [Click; 2],
 }
+// Release the same button even if Control was released first.
+pub fn control_click(events: &mut [egui::Event], active: &mut bool) {
+    use egui::{Event, PointerButton};
+    for event in events {
+        if let Event::PointerButton {
+            button,
+            pressed,
+            modifiers,
+            ..
+        } = event
+        {
+            if *button == PointerButton::Primary {
+                if *pressed {
+                    *active = modifiers.ctrl && !modifiers.mac_cmd;
+                }
+                if *active {
+                    *button = PointerButton::Secondary;
+                    *active = *pressed;
+                }
+            }
+        }
+    }
+}
 pub const WHEEL: usize = 0;
 pub const CTRL_WHEEL: usize = 1;
 pub const SIDE: usize = 5;
 const INPUTS: [&str; 6] = [
     "Mouse wheel",
-    "Ctrl + wheel",
+    if cfg!(target_os = "macos") {
+        "⌘ + wheel"
+    } else {
+        "Ctrl + wheel"
+    },
     "Left / Right",
     "Up / Down",
     "Page Up / Down",
@@ -178,7 +205,11 @@ impl Map {
             }
             if ui
                 .button("File wheel")
-                .on_hover_text("Always browse files, Ctrl + wheel to zoom")
+                .on_hover_text(if cfg!(target_os = "macos") {
+                    "Browse files, ⌘ + wheel to zoom"
+                } else {
+                    "Browse files, Ctrl + wheel to zoom"
+                })
                 .clicked()
             {
                 self.pairs[WHEEL] = Binding {
