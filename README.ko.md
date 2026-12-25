@@ -86,3 +86,5 @@ Apple Silicon Mac에서는 `bash build.sh`, Linux x86-64에서는 `bash packagin
 ## 라이선스
 
 IVA View 자체 코드는 [Apache License 2.0](LICENSE)을 따릅니다. [외부 라이브러리와 코덱](THIRD_PARTY.md)에는 각각의 라이선스가 적용됩니다.
+
+[IVA Design 0.2 · A+ Satin](DESIGN.md)

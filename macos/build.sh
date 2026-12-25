@@ -27,6 +27,7 @@ for n in 16 32 128 256 512; do
     sips -z "$n" "$n" macos/master.png --out "$icons/icon_${n}x$n.png" >/dev/null
     sips -z "$((n*2))" "$((n*2))" macos/master.png --out "$icons/icon_${n}x$n@2x.png" >/dev/null
 done
+cp macos/small.png "$icons/icon_16x16.png"
 iconutil -c icns "$icons" -o "$contents/Resources/View.icns"
 plist() {
 cat >"$1/Info.plist" <<EOF

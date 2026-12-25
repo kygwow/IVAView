@@ -86,3 +86,5 @@ For Apple Silicon, run `bash build.sh`. For Linux x86-64, run `bash packaging/li
 ## License
 
 IVA View is licensed under the [Apache License 2.0](LICENSE). [Third-party libraries and codecs](THIRD_PARTY.md) retain their respective licenses.
+
+[IVA Design 0.2 · A+ Satin](DESIGN.md)
